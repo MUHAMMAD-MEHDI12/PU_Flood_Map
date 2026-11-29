@@ -32,6 +32,8 @@ export default function PuMap({
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
   const click = useRef(onClickCell);
+  const live = useRef({ b3d: buildings3d });
+  live.current = { b3d: buildings3d };
   click.current = onClickCell;
 
   useEffect(() => {
@@ -64,7 +66,8 @@ export default function PuMap({
     (window as unknown as { __puMap?: MlMap }).__puMap = m;
     m.on('load', async () => {
       const get = (n: string) => fetch(asset(`data/layers/${n}.geojson`)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const [greens, parks, roads, bld, trees, pu] = await Promise.all([get('greens'), get('parks'), get('roads'), get('buildings'), get('trees'),
+      const treesP = get('trees');
+      const [greens, parks, roads, bld, pu] = await Promise.all([get('greens'), get('parks'), get('roads'), get('buildings'),
         fetch(asset('data/pu_boundary.geojson')).then((r) => r.json())]);
       if (greens) { m.addSource('greens', { type: 'geojson', data: greens }); m.addLayer({ id: 'greens', type: 'fill', source: 'greens', paint: { 'fill-color': '#d3ebb5', 'fill-opacity': 0.9 } }); }
       if (parks) { m.addSource('parks', { type: 'geojson', data: parks, attribution: 'Parks: OpenStreetMap' }); m.addLayer({ id: 'parks', type: 'fill', source: 'parks', paint: { 'fill-color': '#bfe39a', 'fill-opacity': 0.9 } }); }
@@ -78,11 +81,6 @@ export default function PuMap({
       m.addLayer({ id: 'water', type: 'raster', source: 'water', paint: { 'raster-opacity': 0.9, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
       m.addSource('outside', { type: 'geojson', data: outsideMask(pu) });
       m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#e9eef3', 'fill-opacity': 1 } });
-      if (trees) {
-        m.addSource('trees', { type: 'geojson', data: trees, attribution: 'Trees: ESA WorldCover 2021, OpenStreetMap' });
-        m.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 14, filter: ['==', ['get', 'p'], 'c'], paint: { 'fill-extrusion-color': ['match', ['get', 'g'], 0, GREENS[0], 1, GREENS[1], 2, GREENS[2], GREENS[3]] as never, 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 't'], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 1] as never } });
-        m.addLayer({ id: 'tree-trunks', type: 'fill-extrusion', source: 'trees', minzoom: 15.5, filter: ['==', ['get', 'p'], 't'], paint: { 'fill-extrusion-color': '#7a5b3d', 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 't'] } });
-      }
       if (bld) {
         m.addSource('bld', { type: 'geojson', data: bld, attribution: 'Buildings: Overture Maps (Google Open Buildings, Microsoft, OpenStreetMap)' });
         m.addLayer({ id: 'buildings-flat', type: 'fill', source: 'bld', layout: { visibility: 'none' }, paint: { 'fill-color': pick(ROOFS) as never, 'fill-opacity': 0.95 } });
@@ -98,6 +96,14 @@ export default function PuMap({
         m.addSource('pu-wall', { type: 'geojson', data: wall });
         m.addLayer({ id: 'pu-wall', type: 'fill-extrusion', source: 'pu-wall', paint: { 'fill-extrusion-color': '#dbeafe', 'fill-extrusion-height': 9, 'fill-extrusion-opacity': 0.75, 'fill-extrusion-vertical-gradient': true } });
       }
+      treesP.then((trees) => {
+        if (!trees || !m.getStyle()) return;
+        m.addSource('trees', { type: 'geojson', data: trees, attribution: 'Trees: ESA WorldCover 2021, OpenStreetMap' });
+        m.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 14, filter: ['==', ['get', 'p'], 'c'], paint: { 'fill-extrusion-color': ['match', ['get', 'g'], 0, GREENS[0], 1, GREENS[1], 2, GREENS[2], GREENS[3]] as never, 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 't'], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 1] as never } }, 'buildings-flat');
+        m.addLayer({ id: 'tree-trunks', type: 'fill-extrusion', source: 'trees', minzoom: 15.5, filter: ['==', ['get', 'p'], 't'], paint: { 'fill-extrusion-color': '#7a5b3d', 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 't'] } }, 'buildings-flat');
+        m.setLayoutProperty('trees', 'visibility', live.current.b3d ? 'visible' : 'none');
+        m.setLayoutProperty('tree-trunks', 'visibility', live.current.b3d ? 'visible' : 'none');
+      });
       m.on('click', (e: MapMouseEvent) => click.current?.(e.lngLat.lng, e.lngLat.lat));
       const ring = (pu.features[0].geometry as Polygon).coordinates[0];
       const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
