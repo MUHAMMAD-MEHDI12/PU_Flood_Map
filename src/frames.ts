@@ -27,7 +27,7 @@ export interface FrameStats {
 
 export interface StormDef {
   id: string;
-  group: 'example' | 'project';
+  group: 'example' | 'project' | 'custom';
   name: string;
   rp?: number;
   duration_h: number;
@@ -120,8 +120,25 @@ function loadImg(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/* "Your rain" results live in memory, not in files */
+const custom: { frames: Frame[]; max: MaxLayer | null } = { frames: [], max: null };
+export function setCustomFrames(frames: Frame[], max: MaxLayer | null) { custom.frames = frames; custom.max = max; }
+export function frameFromArrays(depthCm: Uint16Array, speed: Uint8Array, nx: number): Frame {
+  let i0 = nx, i1 = -1, j0 = Infinity, j1 = -1;
+  for (let k = 0; k < depthCm.length; k++) {
+    if (!depthCm[k]) continue;
+    const j = (k / nx) | 0, i = k - j * nx;
+    if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j;
+  }
+  return { depthCm, speed, box: [i0, j0 === Infinity ? 0 : j0, i1, j1] };
+}
+
 const cache = new Map<string, Promise<Frame>>();
 export function loadFrame(stormId: string, f: number): Promise<Frame> {
+  if (stormId === 'custom') {
+    const fr = custom.frames[Math.min(f, custom.frames.length - 1)];
+    return fr ? Promise.resolve(fr) : Promise.reject(new Error('no frame yet'));
+  }
   const key = `${stormId}/${f}`;
   if (!cache.has(key)) {
     const pr = loadImg(asset(`data/storms/${stormId}/f${String(f).padStart(3, '0')}.png${bust()}`)).then((img) => {
@@ -150,6 +167,7 @@ export interface MaxLayer { depthCm: Uint16Array; hazard: Uint8Array; first15: U
 const maxCache = new Map<string, Promise<MaxLayer>>();
 /** deepest water, worst hazard and first time ≥ 15 cm (10-minute steps; 255 = never), inside PU */
 export function loadMax(stormId: string): Promise<MaxLayer> {
+  if (stormId === 'custom') return custom.max ? Promise.resolve(custom.max) : Promise.reject(new Error('not finished'));
   if (!maxCache.has(stormId)) {
     const pr = loadImg(asset(`data/storms/${stormId}/max.png${bust()}`)).then((img) => {
       const { p, w, h } = pixels(img);

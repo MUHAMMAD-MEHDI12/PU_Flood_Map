@@ -3,9 +3,11 @@ import type { Map as MlMap } from 'maplibre-gl';
 import PuMap, { type MapLabel } from './PuMap';
 import Timeline from './Timeline';
 import AboutData from './AboutData';
+import RainSky from './RainSky';
+import YourRain, { type CustomRun } from './YourRain';
 import { asset, DEPTH_STOPS, HAZARD, loadFrame, loadMax, paint, paintMax, type Frame, type StormDef, type StormStats } from './frames';
 
-interface GridMeta { z: number; px0: number; py0: number; nx: number; ny: number; dx_m: number; coordinates: [number, number][] }
+import type { GridMeta } from './YourRain';
 interface StormIndex { storms: StormDef[]; idf: { citation: string; station: string } }
 
 const fmtT = (m: number) => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
@@ -16,14 +18,15 @@ export default function App() {
   const [index, setIndex] = useState<StormIndex | null>(null);
   const [grid, setGrid] = useState<GridMeta | null>(null);
   const [stormId, setStormId] = useState('d10_3h');
-  const [stats, setStats] = useState<StormStats | null>(null);
   const [tMin, setTMin] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(5); // simulated minutes per second
   const [view, setView] = useState<View>('depth');
   const [satellite, setSatellite] = useState(false);
   const [b3d, setB3d] = useState(true);
-  const [tab, setTab] = useState<'storms' | 'about'>('storms');
+  const [tab, setTab] = useState<'storms' | 'rain' | 'about'>('storms');
+  const [lightning, setLightning] = useState(true);
+  const [run, setRun] = useState<CustomRun | null>(null);
   const [version, setVersion] = useState(0);
   const [probe, setProbe] = useState<string | null>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -35,14 +38,24 @@ export default function App() {
     fetch(asset('data/grid.json')).then((r) => r.json()).then(setGrid);
   }, []);
   const storms = index?.storms ?? [];
-  const storm = storms.find((s) => s.id === stormId) ?? null;
+  const isCustom = stormId === 'custom' && !!run;
+  const storm = isCustom ? run!.def : storms.find((s) => s.id === stormId) ?? null;
+  const [fileStats, setStats] = useState<StormStats | null>(null);
+  const stats = isCustom ? run!.stats : fileStats;
+  const ag = isCustom ? run!.grid : grid; // the grid the water is drawn on
 
   useEffect(() => {
-    setStats(null); setTMin(0); setPlaying(false); setProbe(null);
+    setTMin(0); setPlaying(false); setProbe(null);
+    if (stormId === 'custom') return;
+    setStats(null);
     fetch(asset(`data/storms/${stormId}/stats.json?b=${typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev'}`)).then((r) => (r.ok ? r.json() : null)).then(setStats).catch(() => setStats(null));
   }, [stormId]);
 
-  const total = storm ? (storm.duration_h + 3) * 60 : 0;
+  const total = isCustom ? run!.totalMin : storm ? (storm.duration_h + 3) * 60 : 0;
+
+  // while "Your rain" computes, follow the newest result
+  const lastCustomT = run?.stats.frames.length ? run.stats.frames[run.stats.frames.length - 1].t_min : 0;
+  useEffect(() => { if (isCustom && run?.running) setTMin(lastCustomT); }, [isCustom, run?.running, lastCustomT]);
 
   // playback
   useEffect(() => {
@@ -66,15 +79,15 @@ export default function App() {
   const lastPaint = useRef(0);
   const frameCache = useRef<{ key: string; a: Frame; b: Frame } | null>(null);
   useEffect(() => {
-    if (!stats || !grid) return;
-    if (canvas.width !== grid.nx) { canvas.width = grid.nx; canvas.height = grid.ny; }
+    if (!stats || !ag) return;
+    if (canvas.width !== ag.nx || canvas.height !== ag.ny) { canvas.width = ag.nx; canvas.height = ag.ny; }
     const ctx = canvas.getContext('2d')!;
     let dead = false;
     const now = performance.now();
     if (playing && now - lastPaint.current < 90) return;
     lastPaint.current = now;
     (async () => {
-      const out = ctx.createImageData(grid.nx, grid.ny);
+      const out = ctx.createImageData(ag.nx, ag.ny);
       if (view === 'max') {
         const mx = await loadMax(stormId);
         if (dead) return;
@@ -84,7 +97,7 @@ export default function App() {
         const nImg = Math.floor(total / step);
         const f0 = Math.min(nImg, Math.floor(tMin / step));
         const f1 = Math.min(nImg, f0 + 1);
-        const key = `${stormId}/${f0}/${f1}`;
+        const key = `${stormId}/${f0}/${f1}/${isCustom ? run!.stats.frames.length : 0}`;
         let pair = frameCache.current?.key === key ? frameCache.current : null;
         if (!pair) {
           const [a, b] = await Promise.all([loadFrame(stormId, f0), loadFrame(stormId, f1)]);
@@ -99,7 +112,7 @@ export default function App() {
       setVersion((v) => v + 1);
     })().catch(() => {});
     return () => { dead = true; };
-  }, [stats, grid, tMin, view, stormId, playing, canvas, total]);
+  }, [stats, ag, tMin, view, stormId, playing, canvas, total, isCustom, run]);
 
   const fr = useMemo(() => {
     if (!stats) return null;
@@ -116,18 +129,21 @@ export default function App() {
   }, [stats, view, fr]);
 
   const onClickCell = async (lon: number, lat: number) => {
-    if (!grid || !stats) return;
-    const W = 256 * 2 ** grid.z;
-    const x = ((lon + 180) / 360) * W - grid.px0;
+    if (!ag || !stats) return;
+    const W = 256 * 2 ** ag.z;
+    const x = ((lon + 180) / 360) * W - ag.px0;
     const r = (lat * Math.PI) / 180;
-    const y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * W - grid.py0;
+    const y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * W - ag.py0;
     const i = Math.floor(x), j = Math.floor(y);
-    if (i < 0 || j < 0 || i >= grid.nx || j >= grid.ny) { setProbe(null); return; }
-    const k = j * grid.nx + i;
+    if (i < 0 || j < 0 || i >= ag.nx || j >= ag.ny) { setProbe(null); return; }
+    const k = j * ag.nx + i;
     const step = stats.image_minutes;
     const f0 = Math.round(tMin / step);
-    const [fa, mx] = await Promise.all([loadFrame(stormId, Math.min(Math.floor(total / step), f0)), loadMax(stormId)]);
-    const now = fa.depthCm[k], deepest = mx.depthCm[k], first = mx.first15[k];
+    const fa = await loadFrame(stormId, Math.min(Math.floor(total / step), f0));
+    const mx = await loadMax(stormId).catch(() => null);
+    const now = fa.depthCm[k];
+    if (!mx) { setProbe(`Model depth here at ${fmtT(f0 * step)}: ${now} cm`); return; }
+    const deepest = mx.depthCm[k], first = mx.first15[k];
     setProbe(`Model depth here at ${fmtT(f0 * step)}: ${now} cm · deepest in this storm: ${deepest} cm · ${first === 255 ? 'never reaches 15 cm' : `reaches 15 cm at ${fmtT(first * 10)}`}`);
   };
 
@@ -145,11 +161,13 @@ export default function App() {
             <div className="mt-1 rounded border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">DEMO – Uncalibrated, not for decisions or emergency use</div>
           </div>
           <div className="flex gap-3 border-b text-sm">
-            {(['storms', 'about'] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 pb-1 ${tab === t ? 'border-slate-900 font-semibold' : 'border-transparent text-slate-500'}`}>{t === 'storms' ? 'Storms' : 'About data'}</button>
+            {(['storms', 'rain', 'about'] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 pb-1 ${tab === t ? 'border-slate-900 font-semibold' : 'border-transparent text-slate-500'}`}>{t === 'storms' ? 'Storms' : t === 'rain' ? 'Your rain' : 'About data'}</button>
             ))}
           </div>
-          {tab === 'storms' ? (
+          {tab === 'rain' ? (
+            <YourRain run={run} onUpdate={(r) => { setRun(r); if (r && stormId !== 'custom') { setStormId('custom'); setView((v) => (v === 'max' ? 'depth' : v)); } }} />
+          ) : tab === 'storms' ? (
             <div className="flex flex-col gap-1.5 overflow-auto">
               {(['example', 'project'] as const).map((g) => (
                 <div key={g} className="flex flex-col gap-1.5">
@@ -163,6 +181,12 @@ export default function App() {
                   ))}
                 </div>
               ))}
+              {run && (
+                <button onClick={() => setStormId('custom')} className={`mt-1 rounded-lg border px-3 py-2 text-left text-sm ${stormId === 'custom' ? 'border-blue-500 ring-2 ring-blue-200' : 'border-slate-200 hover:bg-slate-50'}`}>
+                  <div>Your rain</div>
+                  <div className="text-[11px] text-slate-500">{run.def.total_mm} mm / {run.def.duration_h} h · 8 m, run in this browser{run.running ? ' · computing…' : ''}</div>
+                </button>
+              )}
               {storm && (
                 <p className="mt-1 text-[11px] leading-snug text-slate-500">
                   Rain falls only inside the red PU boundary, the same amount everywhere at each moment. The water then runs over the ground (GEM-15 terrain on a {stats ? stats.grid.dx_m.toFixed(1) : '4'} m grid), around the buildings, and collects in low places. No drains.
@@ -177,13 +201,14 @@ export default function App() {
         {/* ------------ map ------------ */}
         <section className="flex min-w-0 flex-col gap-2">
           <div className="relative min-h-[480px] flex-1 overflow-hidden rounded-lg bg-white shadow">
-            {grid && <PuMap canvas={canvas} coordinates={grid.coordinates} version={version} satellite={satellite} buildings3d={b3d} labels={labels} onMap={(m, pb) => { mapRef.current = m; puBounds.current = pb; }} onClickCell={onClickCell} />}
+            {grid && ag && <PuMap canvas={canvas} coordinates={ag.coordinates} version={version} satellite={satellite} buildings3d={b3d} labels={labels} onMap={(m, pb) => { mapRef.current = m; puBounds.current = pb; }} onClickCell={onClickCell} />}
+            {fr && view !== 'max' && <RainSky rateMmH={playing || (isCustom && run!.running) || tMin > 0 ? fr.rain_mm_h : 0} lightning={lightning} wetness={wet(stats, tMin)} />}
             <div className="pointer-events-none absolute left-2 top-2 rounded bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow">DEMO – Uncalibrated, not for decisions or emergency use</div>
             {storm && (
               <div className="pointer-events-none absolute right-2 top-2 rounded-lg bg-slate-900/85 px-3 py-1.5 text-white shadow">
                 <div className="text-[10px] uppercase tracking-wide text-slate-300">{view === 'max' ? 'Deepest water in the whole storm' : 'Time since the rain began'}</div>
                 {view !== 'max' && <div className="text-2xl font-bold tabular-nums">{fmtT(tMin)} <span className="text-xs font-normal text-slate-300">h:min</span></div>}
-                <div className="text-[11px] text-slate-200">{view === 'max' && storm ? `${storm.total_mm} mm in ${storm.duration_h} h, then ${3} h after` : fr ? (fr.rain_mm_h > 0 ? `Raining ${fr.rain_mm_h} mm/h` : tMin > 0 ? 'Rain has stopped' : 'Ready') : 'Loading…'}</div>
+                <div className="text-[11px] text-slate-200">{view === 'max' && storm ? `${storm.total_mm} mm in ${storm.duration_h} h, then ${Math.round((total / 60 - storm.duration_h) * 10) / 10} h after` : fr ? (fr.rain_mm_h > 0 ? `Raining ${fr.rain_mm_h} mm/h` : tMin > 0 ? 'Rain has stopped' : 'Ready') : 'Loading…'}</div>
               </div>
             )}
             {probe && (
@@ -194,7 +219,7 @@ export default function App() {
             {storm && !stats && <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">Results for this storm are not ready yet.</div>}
           </div>
           <div className="flex flex-wrap items-center gap-1 rounded-lg bg-white px-2 py-1.5 text-[11px] shadow">
-            <button aria-label={playing ? 'Pause' : 'Play'} disabled={!stats || view === 'max'} onClick={() => { if (tMin >= total) setTMin(0); setPlaying((p) => !p); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-white disabled:opacity-40">{playing ? '❚❚' : '▶'}</button>
+            <button aria-label={playing ? 'Pause' : 'Play'} disabled={!stats || view === 'max' || (isCustom && run!.running)} onClick={() => { if (tMin >= total) setTMin(0); setPlaying((p) => !p); }} className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-white disabled:opacity-40">{playing ? '❚❚' : '▶'}</button>
             {[2, 5, 10].map((s) => <Chip key={s} on={speed === s} onClick={() => setSpeed(s)}>{s} min/s</Chip>)}
             <span className="mx-1 h-4 w-px bg-slate-200" />
             <Chip on={view === 'depth'} onClick={() => setView('depth')}>Water depth</Chip>
@@ -203,6 +228,7 @@ export default function App() {
             <span className="mx-1 h-4 w-px bg-slate-200" />
             <Chip on={b3d} onClick={() => setB3d((v) => !v)}>3D buildings &amp; trees</Chip>
             <Chip on={satellite} onClick={() => setSatellite((v) => !v)}>Satellite</Chip>
+            <Chip on={lightning} onClick={() => setLightning((v) => !v)}>Lightning</Chip>
             <span className="ml-auto" />
             <button className="rounded-full border border-slate-400 px-3 py-1 font-medium" onClick={() => puBounds.current && mapRef.current?.fitBounds(puBounds.current, { padding: 30, pitch: 45, bearing: -20 })}>⌂ Whole campus</button>
             <a href="#details" className="rounded-full border border-slate-300 px-2 py-1 text-slate-700">↓ Chart &amp; details</a>
@@ -241,7 +267,7 @@ export default function App() {
                 <div className="flex justify-between text-[9px] text-slate-500">{DEPTH_STOPS.map((s) => <span key={s.m}>{s.label}</span>)}</div>
               </div>
             )}
-            <div className="mt-2 flex items-center gap-1.5 text-[11px]"><span className="h-0.5 w-5 bg-red-600" /> PU boundary (rain falls only inside)</div>
+            <div className="mt-2 flex items-center gap-1.5 text-[11px]"><span className="h-1 w-5 rounded bg-sky-200 ring-1 ring-sky-300" /> PU boundary (rain falls only inside)</div>
             <div className="mt-1 text-[10px] text-slate-400">Click anywhere on the map for the model depth there.</div>
           </div>
         </aside>
@@ -251,7 +277,8 @@ export default function App() {
       <section id="details" className="mt-2 grid gap-2 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="rounded-lg bg-white p-3 shadow">
           <div className="text-sm font-semibold">Rain and flooded area over time <span className="font-normal text-slate-400">— click the chart to jump to that moment</span></div>
-          {storm && stats && <Timeline storm={storm} frames={stats.frames} tMin={tMin} onSeek={(t) => { setView((v) => (v === 'max' ? 'depth' : v)); setTMin(t); }} tall />}
+          {storm && stats && <RainNote storm={storm} />}
+          {storm && stats && <Timeline totalMin={total} storm={storm} frames={stats.frames} tMin={tMin} onSeek={(t) => { setView((v) => (v === 'max' ? 'depth' : v)); setTMin(t); }} tall />}
         </div>
         <div className="rounded-lg bg-white p-3 text-sm shadow">
           <div className="font-semibold">Where the water collects most</div>
@@ -268,7 +295,7 @@ export default function App() {
           </table>
           {stats && (
             <div className="mt-3 border-t pt-2 text-[11px] text-slate-500">
-              Water balance: rain {stats.mass_balance.rain_m3.toLocaleString()} m³, after soaking in {stats.mass_balance.runoff_m3.toLocaleString()} m³; left the campus area {stats.mass_balance.outflow_m3.toLocaleString()} m³; error {stats.mass_balance.error_pct}%. PU area {stats.pu.area_ha} ha, of which buildings {stats.pu.building_ha} ha.
+              {isCustom ? <>Your rain, 8 m grid, computed in this browser in {stats.runtime_s} s; water balance error {stats.mass_balance.error_pct}%. PU area {stats.pu.area_ha} ha.</> : <>Water balance: rain {stats.mass_balance.rain_m3.toLocaleString()} m³, after soaking in {stats.mass_balance.runoff_m3.toLocaleString()} m³; left the campus area {stats.mass_balance.outflow_m3.toLocaleString()} m³; error {stats.mass_balance.error_pct}%. PU area {stats.pu.area_ha} ha, of which buildings {stats.pu.building_ha} ha.</>}
             </div>
           )}
         </div>
@@ -276,6 +303,28 @@ export default function App() {
       <footer className="mt-2 px-1 text-[11px] text-slate-500">
         Research prototype, not an official warning service. For weather warnings follow the Pakistan Meteorological Department and PDMA Punjab.
       </footer>
+    </div>
+  );
+}
+
+/** wet look: while it rains and for an hour after, fading (display only) */
+function wet(stats: StormStats | null, t: number) {
+  if (!stats || t <= 0) return 0;
+  const end = stats.storm.duration_h * 60;
+  return t <= end ? Math.min(1, t / 20) : Math.max(0, 1 - (t - end) / 60);
+}
+
+function RainNote({ storm }: { storm: StormDef }) {
+  const vals = storm.hyeto;
+  const steady = vals.every((v) => Math.abs(v - vals[0]) < 0.01);
+  const peak = Math.max(...vals) * (60 / storm.block_min);
+  return (
+    <div className="mt-1 rounded bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+      Each blue bar is 10 minutes of rain, shown as a rate (mm per hour).{' '}
+      {steady
+        ? <>This storm rains at a <b>steady {(vals[0] * 6).toFixed(0)} mm/h</b> for {storm.duration_h} h ({storm.total_mm} mm in all), so all the bars are the same height. That is how the project scenarios S1–S3 are defined. The design storms have a burst in the middle.</>
+        : <>The rain is heaviest in the middle (up to {peak.toFixed(0)} mm/h for 10 minutes) and lighter at the start and end; {storm.total_mm} mm in all over {storm.duration_h} h.</>}
+      {' '}The lower line is the area of PU under 15 cm of water or more.
     </div>
   );
 }

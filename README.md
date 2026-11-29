@@ -18,6 +18,12 @@ Where rain water runs and collects on the University of the Punjab campus, Lahor
 The website shows water depth or ARR 2019 hazard every moment of the storm, where water collects,
 the biggest pools, and a click-anywhere depth readout. Every input is labelled Real / Estimated / Assumed / Dummy in *About data*.
 
+## Your rain
+
+The *Your rain* tab runs the same solver in the browser (a web worker) on an 8 m copy of the model
+(`public/data/model8/`, made by `scripts/clip_and_coarse.py`): choose the rain depth, duration, how long to
+watch afterwards, and a steady or peaked pattern. Results stay in the browser.
+
 ## Run it
 
 ```bash

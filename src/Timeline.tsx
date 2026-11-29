@@ -10,14 +10,16 @@ export default function Timeline({
   tMin,
   onSeek,
   tall = false,
+  totalMin,
 }: {
   storm: StormDef;
   frames: FrameStats[];
   tMin: number;
   onSeek: (t: number) => void;
   tall?: boolean;
+  totalMin?: number;
 }) {
-  const total = (storm.duration_h + 3) * 60;
+  const total = totalMin ?? (storm.duration_h + 3) * 60;
   const option = useMemo<EChartsOption>(() => {
     const bars = storm.hyeto.map((mm, i) => [i * storm.block_min + storm.block_min / 2, (mm / storm.block_min) * 60]);
     const area = frames.map((f) => [f.t_min, f.flooded15_ha]);

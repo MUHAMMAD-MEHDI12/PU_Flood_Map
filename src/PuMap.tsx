@@ -42,7 +42,7 @@ export default function PuMap({
         sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Imagery: Esri, Maxar, Earthstar Geographics' },
       },
       layers: [
-        { id: 'bg', type: 'background', paint: { 'background-color': '#efe7d6' } },
+        { id: 'bg', type: 'background', paint: { 'background-color': '#e9eef3' } },
         { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } },
       ],
     };
@@ -77,7 +77,7 @@ export default function PuMap({
       m.addSource('water', { type: 'canvas', canvas, coordinates, animate: false } as never);
       m.addLayer({ id: 'water', type: 'raster', source: 'water', paint: { 'raster-opacity': 0.9, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } });
       m.addSource('outside', { type: 'geojson', data: outsideMask(pu) });
-      m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#eef0f3', 'fill-opacity': 0.5 } });
+      m.addLayer({ id: 'outside', type: 'fill', source: 'outside', paint: { 'fill-color': '#e9eef3', 'fill-opacity': 1 } });
       if (trees) {
         m.addSource('trees', { type: 'geojson', data: trees, attribution: 'Trees: ESA WorldCover 2021, OpenStreetMap' });
         m.addLayer({ id: 'trees', type: 'fill-extrusion', source: 'trees', minzoom: 14, filter: ['==', ['get', 'p'], 'c'], paint: { 'fill-extrusion-color': ['match', ['get', 'g'], 0, GREENS[0], 1, GREENS[1], 2, GREENS[2], GREENS[3]] as never, 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 't'], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 1] as never } });
@@ -90,9 +90,14 @@ export default function PuMap({
         m.addLayer({ id: 'roofs', type: 'fill-extrusion', source: 'bld', minzoom: 15, paint: { 'fill-extrusion-color': pick(ROOFS) as never, 'fill-extrusion-base': ['coalesce', ['get', 'h'], 6], 'fill-extrusion-height': ['+', ['coalesce', ['get', 'h'], 6], 0.5], 'fill-extrusion-opacity': 1 } });
       }
       m.addSource('pu', { type: 'geojson', data: pu, attribution: 'PU boundary: supplied by the user' });
-      m.addLayer({ id: 'pu-glow', type: 'line', source: 'pu', paint: { 'line-color': '#ef4444', 'line-width': 14, 'line-opacity': 0.22, 'line-blur': 6 } });
-      m.addLayer({ id: 'pu-halo', type: 'line', source: 'pu', paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.95 } });
-      m.addLayer({ id: 'pu-line', type: 'line', source: 'pu', paint: { 'line-color': '#dc2626', 'line-width': 3.5 } });
+      m.addLayer({ id: 'pu-glow', type: 'line', source: 'pu', paint: { 'line-color': '#7dd3fc', 'line-width': 16, 'line-opacity': 0.35, 'line-blur': 8 } });
+      m.addLayer({ id: 'pu-line', type: 'line', source: 'pu', paint: { 'line-color': '#e0f2fe', 'line-width': 3 } });
+      // a low, light wall along the boundary: the campus reads as a raised model
+      const wall = await fetch(asset('data/layers/pu_wall.geojson')).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (wall) {
+        m.addSource('pu-wall', { type: 'geojson', data: wall });
+        m.addLayer({ id: 'pu-wall', type: 'fill-extrusion', source: 'pu-wall', paint: { 'fill-extrusion-color': '#dbeafe', 'fill-extrusion-height': 9, 'fill-extrusion-opacity': 0.75, 'fill-extrusion-vertical-gradient': true } });
+      }
       m.on('click', (e: MapMouseEvent) => click.current?.(e.lngLat.lng, e.lngLat.lat));
       const ring = (pu.features[0].geometry as Polygon).coordinates[0];
       const xs = ring.map((c) => c[0]), ys = ring.map((c) => c[1]);
@@ -104,6 +109,13 @@ export default function PuMap({
     return () => { m.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const src = m.getSource('water') as unknown as { setCoordinates?: (c: [number, number][]) => void } | undefined;
+    src?.setCoordinates?.(coordinates);
+  }, [coordinates, ready]);
 
   // upload the water canvas for a moment after it changes
   const timer = useRef(0);
