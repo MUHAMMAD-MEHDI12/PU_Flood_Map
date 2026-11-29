@@ -56,7 +56,7 @@ export default function MiniApp() {
       const [data, hImg, gTex] = await Promise.all([
         fetch(asset('data/mini/scene.json')).then((r) => r.json()) as Promise<SceneData>,
         new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = asset('data/mini/height.png'); }),
-        new THREE.TextureLoader().loadAsync(asset('data/mini/ground.png')),
+        new THREE.TextureLoader().loadAsync(asset('data/mini/ground.webp')),
       ]);
       if (dead || !el.current) return;
       setLoading('Building the 3D model…');

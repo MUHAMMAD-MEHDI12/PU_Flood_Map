@@ -6,7 +6,7 @@ Everything is laid out on the flood model's own grid (Web-Mercator zoom 15, ~4.0
 so the flood water drawn from the model frames lines up exactly with the ground.
 Local metres: x east, y north, origin at the grid's top-left corner.
 
-  ground.png    stylised ground at 2 cells per model cell (~2 m): land cover colours,
+  ground.webp   stylised ground at 2 cells per model cell (~2 m): land cover colours,
                 roads with markings, water; transparent outside PU
   height.png    ground height per model cell, R*256+G = cm above the lowest point
   scene.json    buildings (with display heights: ASSUMED from footprint size), trees,
@@ -156,7 +156,7 @@ for e in edges:
 rgba = np.dstack([np.asarray(img), np.zeros((TH, TW), np.uint8)])
 mask = np.repeat(np.repeat(pu, S, 0), S, 1)
 rgba[..., 3] = mask * 255
-Image.fromarray(rgba, "RGBA").save(os.path.join(OUT, "ground.png"), optimize=True)
+Image.fromarray(rgba, "RGBA").save(os.path.join(OUT, "ground.webp"), "WEBP", quality=82, method=6)
 
 # ---- buildings: footprints in PU, display heights ASSUMED from footprint area ----
 bld = json.load(open(os.path.join(ROOT, "public/data/layers/buildings.geojson")))
