@@ -15,10 +15,12 @@ export default defineConfig({
     outDir: 'dist',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
+      input: { main: 'index.html', miniature: 'miniature.html' },
       output: {
         manualChunks: (id: string) => {
           if (id.includes('maplibre-gl')) return 'maplibre';
           if (id.includes('echarts')) return 'echarts';
+          if (id.includes('node_modules/three')) return 'three';
           if (id.includes('node_modules')) return 'vendor';
           return undefined;
         },

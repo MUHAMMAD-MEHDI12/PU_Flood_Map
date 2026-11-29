@@ -232,6 +232,7 @@ export default function App() {
             <span className="ml-auto" />
             <button className="rounded-full border border-slate-400 px-3 py-1 font-medium" onClick={() => puBounds.current && mapRef.current?.fitBounds(puBounds.current, { padding: 30, pitch: 45, bearing: -20 })}>⌂ Whole campus</button>
             <a href="#details" className="rounded-full border border-slate-300 px-2 py-1 text-slate-700">↓ Chart &amp; details</a>
+            <a href="./miniature.html" className="rounded-full bg-slate-900 px-3 py-1 font-medium text-white">3D miniature view →</a>
           </div>
         </section>
 

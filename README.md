@@ -37,3 +37,7 @@ On GitHub, **Actions → PU storm simulations → Run workflow** runs all storms
 
 `scripts/prepare_inputs.py` rebuilt the model inputs in `model/` and the map layers in `public/data/layers/`
 from the Lahore Flood Portal's data (terrain tiles, WorldCover, PMTiles layers).
+
+## 3D miniature
+
+`miniature.html` shows the campus as a tilted 3D model (three.js): stylised ground from WorldCover and OSM, Overture buildings with **assumed** display heights, trees, the Lahore Branch Canal, illustrative traffic and birds, a tilt-shift blur, and the flood model water on its own 4 m grid. Scene data: `scripts/build_miniature.py` → `public/data/mini/`.

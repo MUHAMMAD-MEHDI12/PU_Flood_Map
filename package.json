@@ -12,11 +12,13 @@
     "simulate": "tsx scripts/run.ts"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.1.0",
     "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/geojson": "^7946.0.16",
