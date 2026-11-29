@@ -1,0 +1,52 @@
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Collect storm results (branches storm-<id>)
+        run: |
+          for id in $(node -e "import('./scripts/storms.mjs').then(m=>console.log(m.STORMS.map(s=>s.id).join(' ')))"); do
+            if git ls-remote --exit-code --heads origin "storm-$id" >/dev/null; then
+              git fetch -q --depth 1 origin "storm-$id"
+              mkdir -p "public/data/storms/$id"
+              git --work-tree="public/data/storms/$id" checkout FETCH_HEAD -- .
+              git reset -q
+            fi
+          done
+          node scripts/index.mjs
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

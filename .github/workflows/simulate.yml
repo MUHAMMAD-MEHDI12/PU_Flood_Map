@@ -1,0 +1,51 @@
+name: PU storm simulations (run by hand)
+
+# Runs each storm on the ~4 m PU grid (scripts/run.ts). Each storm's results go to
+# its own branch, storm-<id>; the deploy workflow copies them into the site.
+
+on:
+  workflow_dispatch:
+    inputs:
+      storms:
+        description: 'Storm ids (JSON list)'
+        default: '["d2_2h","d10_3h","d25_1h","d50_6h","S1","S2","S3"]'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        storm: ${{ fromJSON(github.event.inputs.storms) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Simulate ${{ matrix.storm }}
+        run: npx tsx scripts/run.ts ${{ matrix.storm }}
+      - name: Commit results to storm-${{ matrix.storm }}
+        run: |
+          cd public/data/storms/${{ matrix.storm }}
+          git init -q -b storm-${{ matrix.storm }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "PU simulation ${{ matrix.storm }} ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" storm-${{ matrix.storm }}
+
+  publish:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run deploy.yml -R ${{ github.repository }} --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

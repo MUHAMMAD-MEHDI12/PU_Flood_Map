@@ -1,0 +1,34 @@
+{
+ "z": 15,
+ "px0": 5924579,
+ "py0": 3419910,
+ "nx": 1518,
+ "ny": 1087,
+ "dx_m": 4.0735557724092715,
+ "coordinates": [
+  [
+   74.25534725189209,
+   31.512776339641768
+  ],
+  [
+   74.3204927444458,
+   31.512776339641768
+  ],
+  [
+   74.3204927444458,
+   31.47299852232925
+  ],
+  [
+   74.25534725189209,
+   31.47299852232925
+  ]
+ ],
+ "margin_m": 300,
+ "building_raise_m": 3.0,
+ "sources": {
+  "terrain": "GEM-15 v1 DTM (Google, CC-BY 4.0), tilt-corrected against Copernicus GLO-30, from the Lahore portal tiles (zoom 13), bilinear to the 4 m grid",
+  "landcover": "ESA WorldCover 2021 v200 (10 m, CC-BY 4.0)",
+  "buildings": "Overture Maps buildings (Google Open Buildings, Microsoft, OpenStreetMap)",
+  "boundary": "university_boundary.geojson supplied by the user"
+ }
+}
