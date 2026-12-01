@@ -111,6 +111,9 @@ export class Mini {
     this.controls.minPolarAngle = THREE.MathUtils.degToRad(25);
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(62);
     this.controls.zoomToCursor = true;
+    // while the map is being dragged or zoomed, skip the shadow redraw (the heaviest step)
+    this.controls.addEventListener('start', () => { this.interacting = true; });
+    this.controls.addEventListener('end', () => { this.interacting = false; this.idleAt = performance.now(); });
     this.controls.target.copy(this.puCentre());
     this.camera.position.add(this.controls.target);
     this.camera.zoom = this.fitZoom();
@@ -639,7 +642,8 @@ export class Mini {
     this.drawBirds(t);
     // shadows: redraw only when the view has moved
     const camKey = `${this.camera.position.x.toFixed(1)},${this.camera.position.z.toFixed(1)},${this.camera.zoom.toFixed(3)},${this.controls.target.x.toFixed(1)}`;
-    if (camKey !== this.lastCamKey || this.night !== this.lastShadowNight) {
+    const settling = performance.now() - this.idleAt < 350; // damping still moving the view
+    if (!this.interacting && !settling && (camKey !== this.lastCamKey || this.night !== this.lastShadowNight)) {
       this.lastCamKey = camKey;
       this.lastShadowNight = this.night;
       this.fitShadow();
@@ -651,6 +655,8 @@ export class Mini {
     this.onFrame?.();
   };
 
+  private interacting = false;
+  private idleAt = 0;
   private lastCamKey = '';
   private lastShadowNight = -1;
   private fpsTime = 0;
