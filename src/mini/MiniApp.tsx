@@ -48,6 +48,24 @@ export default function MiniApp() {
   return (
     <div className="fixed inset-0 select-none font-sans text-slate-800">
       <div ref={el} className="absolute inset-0" />
+      {/* full moon in the night sky (display only) */}
+      <div aria-hidden className={`pointer-events-none absolute left-[64%] top-[9%] transition-opacity duration-[1500ms] ${night ? 'opacity-100' : 'opacity-0'}`}>
+        <div className="absolute -inset-16 rounded-full" style={{ background: 'radial-gradient(circle, rgba(220,230,255,0.28) 0%, rgba(160,180,230,0.12) 35%, rgba(0,0,0,0) 70%)' }} />
+        <div
+          className="relative h-20 w-20 rounded-full"
+          style={{
+            background: [
+              'radial-gradient(ellipse 22% 16% at 36% 34%, rgba(150,152,160,0.42), transparent 100%)',
+              'radial-gradient(ellipse 18% 24% at 58% 40%, rgba(150,152,162,0.32), transparent 100%)',
+              'radial-gradient(ellipse 26% 18% at 50% 64%, rgba(145,148,158,0.36), transparent 100%)',
+              'radial-gradient(ellipse 12% 10% at 28% 60%, rgba(160,162,170,0.3), transparent 100%)',
+              'radial-gradient(circle at 70% 70%, rgba(255,255,255,0.5) 0 3%, transparent 6%)',
+              'radial-gradient(circle at 40% 35%, #fffdf3 0%, #f1efe4 45%, #d9d8d0 100%)',
+            ].join(','),
+            boxShadow: '0 0 30px 8px rgba(235,240,255,0.55), 0 0 90px 30px rgba(170,190,240,0.25)',
+          }}
+        />
+      </div>
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
