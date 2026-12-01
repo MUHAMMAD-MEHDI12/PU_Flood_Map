@@ -6,4 +6,4 @@ dist
 public/data/storms/*/
 public/data/storms/index.json
 public/data/grid.json
-public/data/layers/full/
+data/layers/full/

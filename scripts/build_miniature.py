@@ -8,7 +8,7 @@ Local metres: x east, y north, origin at the grid's top-left corner.
 
   ground.webp   stylised ground at 2 cells per model cell (~2 m): land cover colours,
                 roads with markings, water; transparent outside PU
-  height.png    ground height per model cell, R*256+G = cm above the lowest point
+  height.webp   ground height at half resolution, grey value = decimetres above the lowest point
   scene.json    buildings (with display heights: ASSUMED from footprint size), trees,
                 road graph for traffic (OpenStreetMap, one-way kept), bird spots
 """
@@ -40,14 +40,12 @@ pu_poly = shape(json.load(open(os.path.join(ROOT, "public/data/pu_boundary.geojs
 pu_xy = Polygon([to_xy(*c) for c in pu_poly.exterior.coords])
 pu_prep = prep(pu_xy)
 
-# ---- height texture ----
+# ---- height map: half resolution (~8 m), 10 cm steps, 8-bit (small to download) ----
 zmin = float(np.nanmin(ground))
-hcm = np.clip(np.round((ground - zmin) * 100), 0, 65535).astype(np.uint16)
-h_img = np.zeros((ny, nx, 3), np.uint8)
-h_img[..., 0] = hcm >> 8
-h_img[..., 1] = hcm & 255
-h_img[..., 2] = pu * 255
-Image.fromarray(h_img).save(os.path.join(OUT, "height.png"), optimize=True)
+hcm = np.clip(np.round((ground - zmin) * 100), 0, 65535)
+hh, ww = (ny // 2) * 2, (nx // 2) * 2
+half = hcm[:hh, :ww].reshape(ny // 2, 2, nx // 2, 2).mean(axis=(1, 3))
+Image.fromarray(np.clip(np.round(half / 10), 0, 255).astype(np.uint8), "L").save(os.path.join(OUT, "height.webp"), "WEBP", lossless=True)
 
 # ---- ground texture (2 px per cell) ----
 S = 2
@@ -159,7 +157,7 @@ rgba[..., 3] = mask * 255
 Image.fromarray(rgba, "RGBA").save(os.path.join(OUT, "ground.webp"), "WEBP", quality=82, method=6)
 
 # ---- buildings: footprints in PU, display heights ASSUMED from footprint area ----
-bld = json.load(open(os.path.join(ROOT, "public/data/layers/buildings.geojson")))
+bld = json.load(open(os.path.join(ROOT, "data/layers/buildings.geojson")))
 buildings = []
 for f in bld["features"]:
     gm = shape(f["geometry"])
@@ -181,7 +179,7 @@ for f in bld["features"]:
 print("buildings", len(buildings))
 
 # ---- trees: crown centre, radius, base, top, colour ----
-tr = json.load(open(os.path.join(ROOT, "public/data/layers/trees.geojson")))
+tr = json.load(open(os.path.join(ROOT, "data/layers/trees.geojson")))
 trees = []
 for f in tr["features"]:
     p = f["properties"]

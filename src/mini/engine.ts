@@ -67,19 +67,28 @@ export class Mini {
     const { nx, ny, dx } = data.grid;
     this.cx = (nx * dx) / 2;
     this.cz = (ny * dx) / 2;
-    // ground heights from height.png (R*256+G = cm)
+    // ground heights from height.webp: half resolution, grey = decimetres; spread to every model cell
+    const hw = heightImg.naturalWidth, hh = heightImg.naturalHeight;
     const c = document.createElement('canvas');
-    c.width = nx; c.height = ny;
+    c.width = hw; c.height = hh;
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(heightImg, 0, 0);
-    const px = ctx.getImageData(0, 0, nx, ny).data;
+    const px = ctx.getImageData(0, 0, hw, hh).data;
     this.heights = new Float32Array(nx * ny);
-    for (let k = 0; k < nx * ny; k++) this.heights[k] = (px[k * 4] * 256 + px[k * 4 + 1]) / 100;
+    for (let j = 0; j < ny; j++) {
+      const fy = Math.min(hh - 1.001, Math.max(0, (j + 0.5) / 2 - 0.5)), j0 = Math.floor(fy), v = fy - j0;
+      for (let i = 0; i < nx; i++) {
+        const fx = Math.min(hw - 1.001, Math.max(0, (i + 0.5) / 2 - 0.5)), i0 = Math.floor(fx), u = fx - i0;
+        const a = px[(j0 * hw + i0) * 4], b = px[(j0 * hw + i0 + 1) * 4], d = px[((j0 + 1) * hw + i0) * 4], e = px[((j0 + 1) * hw + i0 + 1) * 4];
+        this.heights[j * nx + i] = (a * (1 - u) * (1 - v) + b * u * (1 - v) + d * (1 - u) * v + e * u * v) / 10;
+      }
+    }
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.75));
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25));
     this.renderer.setSize(el.clientWidth, el.clientHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lowPower;
+    this.renderer.shadowMap.autoUpdate = false; // redrawn only when the view moves (see loop)
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -113,7 +122,7 @@ export class Mini {
     this.sun = new THREE.DirectionalLight('#fff1dc', 2.4);
     this.sun.position.set(-600, 900, 500);
     this.sun.castShadow = true;
-    const sm = lowPower ? 2048 : 4096;
+    const sm = 2048;
     this.sun.shadow.mapSize.set(sm, sm);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.6;
@@ -334,7 +343,7 @@ export class Mini {
   /** instanced low-poly trees that sway in the wind */
   private buildTrees() {
     const trees = this.data.trees;
-    const crownGeo = new THREE.IcosahedronGeometry(1, 1);
+    const crownGeo = new THREE.IcosahedronGeometry(1, 0); // 20 faces: low-poly look, light on the GPU
     const trunkGeo = new THREE.CylinderGeometry(0.5, 0.7, 1, 6);
     trunkGeo.translate(0, 0.5, 0);
     const sway = (mat: THREE.Material, amp: number) => {
@@ -365,7 +374,7 @@ export class Mini {
       m.compose(this.w(x, y, h0), q, s.set(rr * 0.12, b + half * 0.6, rr * 0.12));
       trunks.setMatrixAt(i, m);
     });
-    crowns.castShadow = true; crowns.receiveShadow = true;
+    crowns.castShadow = true;
     trunks.castShadow = true;
     this.scene.add(crowns, trunks);
   }
@@ -504,12 +513,12 @@ export class Mini {
   }
 
   private buildTraffic() {
-    this.traffic = new TrafficSim(this.data.roads, this.options.lowPower ? 120 : 260);
+    this.traffic = new TrafficSim(this.data.roads, this.options.lowPower ? 90 : 200);
     this.traffic.spawn(this.traffic.target(), true);
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);
     this.trafficMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), 1200);
-    this.trafficMesh.castShadow = true;
+    this.trafficMesh.castShadow = false;
     this.trafficMesh.count = 0;
     this.trafficMesh.frustumCulled = false;
     this.scene.add(this.trafficMesh);
@@ -628,11 +637,42 @@ export class Mini {
     this.applyNight(dt);
     this.drawTraffic();
     this.drawBirds(t);
-    this.fitShadow();
+    // shadows: redraw only when the view has moved
+    const camKey = `${this.camera.position.x.toFixed(1)},${this.camera.position.z.toFixed(1)},${this.camera.zoom.toFixed(3)},${this.controls.target.x.toFixed(1)}`;
+    if (camKey !== this.lastCamKey || this.night !== this.lastShadowNight) {
+      this.lastCamKey = camKey;
+      this.lastShadowNight = this.night;
+      this.fitShadow();
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.tiltH.enabled = this.tiltV.enabled = this.options.tilt;
     this.composer.render();
+    this.adapt(dt);
     this.onFrame?.();
   };
+
+  private lastCamKey = '';
+  private lastShadowNight = -1;
+  private fpsTime = 0;
+  private fpsFrames = 0;
+  private adapted = 0;
+  /** if the device can't keep up, step the quality down (lower resolution, then no shadows) */
+  private adapt(dt: number) {
+    this.fpsTime += dt; this.fpsFrames++;
+    if (this.fpsTime < 2.5) return;
+    const fps = this.fpsFrames / this.fpsTime;
+    this.fpsTime = 0; this.fpsFrames = 0;
+    if (fps >= 32 || this.adapted >= 2) return;
+    this.adapted++;
+    if (this.adapted === 1) {
+      this.renderer.setPixelRatio(1);
+      this.resize();
+    } else {
+      this.renderer.shadowMap.enabled = false;
+      this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+      if (this.traffic) this.traffic.cap = 100;
+    }
+  }
 
   /** fly to the whole campus */
   puCentre() {

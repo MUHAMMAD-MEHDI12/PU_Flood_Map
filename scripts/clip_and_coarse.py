@@ -10,7 +10,7 @@ from shapely.geometry import shape, mapping
 from shapely.ops import transform
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-L = os.path.join(ROOT, "public/data/layers")
+L = os.path.join(ROOT, "data/layers")
 pu = shape(json.load(open(os.path.join(ROOT, "public/data/pu_boundary.geojson")))["features"][0]["geometry"])
 lat0 = pu.centroid.y
 kx, ky = 111320 * math.cos(math.radians(lat0)), 110574

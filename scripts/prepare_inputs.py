@@ -8,7 +8,7 @@
 
 Grid: the Web-Mercator pixels of zoom 15 (about 4.1 m at Lahore) over the PU
 boundary plus a 300 m margin, so water can run out of the campus.
-Writes model/ (inputs for scripts/run.ts) and public/data/layers/ (map layers).
+Writes model/ (inputs for scripts/run.ts) and data/layers/ (map layers).
 """
 import gzip, json, math, os, sys
 import numpy as np
@@ -175,7 +175,7 @@ json.dump({
 }, open(os.path.join(ROOT, "model/grid.json"), "w"), indent=1)
 
 # ---- map layers (GeoJSON, small area) ----
-L = os.path.join(ROOT, "public/data/layers")
+L = os.path.join(ROOT, "data/layers")
 os.makedirs(L, exist_ok=True)
 def fc(items, props=lambda p: p, simplify=0):
     feats = []
