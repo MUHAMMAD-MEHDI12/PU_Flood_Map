@@ -15,7 +15,7 @@ export default defineConfig({
     outDir: 'dist',
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
-      input: { main: 'index.html', miniature: 'miniature.html' },
+      input: { main: 'index.html', miniature: 'miniature.html' }, // miniature.html: old link, now redirects to the map
       output: {
         manualChunks: (id: string) => {
           if (id.includes('maplibre-gl')) return 'maplibre';

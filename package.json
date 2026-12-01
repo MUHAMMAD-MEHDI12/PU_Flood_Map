@@ -3,11 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Punjab University rain-flood map (demo, uncalibrated): a 4 m local-inertial model of rain on the PU campus.",
+  "description": "PU in Miniature: a 3D map of the University of the Punjab campus, by day and by night.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/index.mjs && tsc -b && vite build",
+    "build": "tsc -b && vite build",
     "preview": "vite preview",
     "simulate": "tsx scripts/run.ts"
   },

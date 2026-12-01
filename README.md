@@ -1,43 +1,27 @@
-# Punjab University Rain-Flood Map (demo)
+# PU in Miniature
 
-Where rain water runs and collects on the University of the Punjab campus, Lahore.
+A 3D miniature map of the **University of the Punjab** campus, Lahore, by day and by night.
+Live: https://muhammad-mehdi12.github.io/PU_Flood_Map/
 
-**DEMO – Uncalibrated, not for decisions or emergency use.**
+- Tilted orthographic view with a tilt-shift blur, the campus standing on a slab like a table model.
+- Ground: GEM-15 terrain and ESA WorldCover land cover in a stylised palette; roads and the Lahore Branch Canal from OpenStreetMap.
+- Buildings: Overture Maps footprints. **Heights are assumed** from footprint size (display only).
+- Trees from WorldCover tree cover and OSM (sizes assumed), swaying in the wind.
+- Night: street lights along the roads, lamps by the canal and in the lawns, flood lights at large buildings,
+  lit windows and car headlights. Light positions are illustrative, not a survey of real lamps.
+- Illustrative traffic (left-hand, one-way roads kept) and birds.
 
-## What it does
-
-- Rain falls **only inside the PU boundary** (`public/data/pu_boundary.geojson`), for 7 storms:
-  4 design storms from the PMD Jail Road IDF study (1 in 2, 10, 25 and 50 years) and the project scenarios S1–S3.
-- A 2D shallow-water model (local-inertial form, the LISFLOOD-FP scheme of Bates et al. 2010, own TypeScript code)
-  moves the water over the ground on a **~4 m grid** (Web-Mercator zoom 15) covering the campus plus a 300 m margin.
-- Terrain: GEM-15 DTM (15 m, Google, CC-BY 4.0), interpolated to the 4 m grid.
-- Buildings (Overture Maps) are blocks 3 m high in the model, so water flows around them.
-- Rain losses: ESA WorldCover land cover + SoilGrids soil group → NRCS curve numbers.
-- **Not modelled:** drains, sewers, pumps, canal inflow, water from outside PU.
-
-The website shows water depth or ARR 2019 hazard every moment of the storm, where water collects,
-the biggest pools, and a click-anywhere depth readout. Every input is labelled Real / Estimated / Assumed / Dummy in *About data*.
-
-## Your rain
-
-The *Your rain* tab runs the same solver in the browser (a web worker) on an 8 m copy of the model
-(`public/data/model8/`, made by `scripts/clip_and_coarse.py`): choose the rain depth, duration, how long to
-watch afterwards, and a steady or peaked pattern. Results stay in the browser.
+Scene data: `scripts/build_miniature.py` → `public/data/mini/`. Page: `src/mini/` (three.js).
 
 ## Run it
 
 ```bash
 npm install
-npx tsx scripts/run.ts S1      # one storm  → public/data/storms/S1/
 npm run dev
 ```
 
-On GitHub, **Actions → PU storm simulations → Run workflow** runs all storms in parallel (results go to
-`storm-<id>` branches), then **Build and deploy to GitHub Pages** publishes the site.
+## Earlier work in this repository
 
-`scripts/prepare_inputs.py` rebuilt the model inputs in `model/` and the map layers in `public/data/layers/`
-from the Lahore Flood Portal's data (terrain tiles, WorldCover, PMTiles layers).
-
-## 3D miniature
-
-`miniature.html` shows the campus as a tilted 3D model (three.js): stylised ground from WorldCover and OSM, Overture buildings with **assumed** display heights, trees, the Lahore Branch Canal, illustrative traffic and birds, a tilt-shift blur, and the flood model water on its own 4 m grid. Scene data: `scripts/build_miniature.py` → `public/data/mini/`.
+This repository first held a rain-flood model of PU (4 m local-inertial model and a flood dashboard).
+The site now shows the map only. The model code is still here (`scripts/run.ts`, `scripts/prepare_inputs.py`,
+`src/sim/`, `model/`), and the dashboard is in the git history (commit 0cdd042) if it is needed again.

@@ -10,9 +10,9 @@ import { TrafficSim, TYPES, type RoadEdge } from './traffic';
 
 /**
  * PU in miniature: an orthographic, tilted 3D model of the campus built from open
- * data (GEM-15 ground, WorldCover, Overture buildings, OSM roads and canal), with
- * the flood model's water drawn on the same 4 m grid it was computed on.
- * Building heights, tree sizes, colours, traffic and birds are display only.
+ * data (GEM-15 ground, WorldCover, Overture buildings, OSM roads and canal), by day
+ * or by night. Building heights, tree sizes, colours, lights, traffic and birds are
+ * display only.
  */
 
 export interface SceneData {
@@ -29,7 +29,6 @@ const WALLS = ['#f3e6cf', '#e7a57c', '#b8c9d8', '#efd393', '#d6c6e3'];
 const ROOFS = ['#c96a43', '#b8553a', '#7d8fa3', '#d0874f', '#9b8bb3'];
 const GREENS = ['#5fa548', '#76bb57', '#4f9a3e', '#86c665'];
 
-export interface FloodFrames { nx: number; ny: number; a: Uint8Array; b: Uint8Array; w: number }
 
 export class Mini {
   renderer: THREE.WebGLRenderer;
@@ -40,19 +39,22 @@ export class Mini {
   tiltH: ShaderPass;
   tiltV: ShaderPass;
   sun: THREE.DirectionalLight;
+  hemi: THREE.HemisphereLight;
+  /** 0 = day, 1 = night (eases towards `nightTarget`) */
+  night = 0;
+  nightTarget = 0;
+  private nightMats: { m: THREE.Material & { emissiveIntensity?: number; opacity: number }; day: number; night: number; prop: 'emissiveIntensity' | 'opacity' }[] = [];
+  private headPools: THREE.InstancedMesh | null = null;
+  private waterMat: THREE.ShaderMaterial | null = null;
   data: SceneData;
   heights: Float32Array; // ground metres above the lowest point, per model cell
-  puMask: Uint8Array;
   cx: number; cz: number;
   clock = new THREE.Timer();
   timeUniform = { value: 0 };
-  floodMat: THREE.ShaderMaterial | null = null;
-  floodTexA: THREE.DataTexture | null = null;
-  floodTexB: THREE.DataTexture | null = null;
   traffic: TrafficSim | null = null;
   trafficMesh: THREE.InstancedMesh | null = null;
   birdMesh: THREE.InstancedMesh | null = null;
-  options = { tilt: true, traffic: true, birds: true, flood: true, lowPower: false };
+  options = { tilt: true, traffic: true, birds: true, lowPower: false };
   private raf = 0;
   private flocks: { x: number; y: number; r: number; phase: number; n: number; alt: number }[] = [];
   onFrame?: () => void;
@@ -72,8 +74,7 @@ export class Mini {
     ctx.drawImage(heightImg, 0, 0);
     const px = ctx.getImageData(0, 0, nx, ny).data;
     this.heights = new Float32Array(nx * ny);
-    this.puMask = new Uint8Array(nx * ny);
-    for (let k = 0; k < nx * ny; k++) { this.heights[k] = (px[k * 4] * 256 + px[k * 4 + 1]) / 100; this.puMask[k] = px[k * 4 + 2]; }
+    for (let k = 0; k < nx * ny; k++) this.heights[k] = (px[k * 4] * 256 + px[k * 4 + 1]) / 100;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.75));
@@ -107,7 +108,8 @@ export class Mini {
     this.camera.updateProjectionMatrix();
 
     // light: soft sky + warm sun from the south-west, with shadows
-    this.scene.add(new THREE.HemisphereLight('#f3f7ff', '#8a9a72', 1.25));
+    this.hemi = new THREE.HemisphereLight('#f3f7ff', '#8a9a72', 1.25);
+    this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff1dc', 2.4);
     this.sun.position.set(-600, 900, 500);
     this.sun.castShadow = true;
@@ -122,7 +124,7 @@ export class Mini {
     this.buildWater();
     this.buildBuildings();
     this.buildTrees();
-    this.buildFlood();
+    this.buildLamps();
     this.buildTraffic();
     this.buildBirds();
 
@@ -214,18 +216,19 @@ export class Mini {
 
   private waterShader(transparent: boolean) {
     return {
-      uniforms: { time: this.timeUniform },
+      uniforms: { time: this.timeUniform, night: { value: 0 } },
       vertexShader: `
         varying vec3 vW; varying vec3 vN;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normal;
           gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
-        uniform float time; varying vec3 vW;
+        uniform float time; uniform float night; varying vec3 vW;
         void main() {
           float s = sin(vW.x * 0.35 + time * 1.7) * sin(vW.z * 0.42 - time * 1.3) + 0.5 * sin((vW.x + vW.z) * 0.9 + time * 2.4);
           vec3 col = mix(vec3(0.16, 0.48, 0.58), vec3(0.42, 0.74, 0.82), 0.5 + 0.25 * s);
           float spark = smoothstep(1.25, 1.45, s);
           col += spark * 0.35;
+          col = mix(col, vec3(0.05, 0.10, 0.18) + spark * vec3(0.55, 0.45, 0.25), night * 0.85);
           gl_FragColor = vec4(pow(col, vec3(2.2)), ${transparent ? '0.9' : '1.0'});
           #include <colorspace_fragment>
         }`,
@@ -235,6 +238,7 @@ export class Mini {
   /** the Lahore Branch Canal and drains (OSM lines; widths assumed), moving water */
   private buildWater() {
     const mat = new THREE.ShaderMaterial({ ...this.waterShader(false), side: THREE.DoubleSide });
+    this.waterMat = mat;
     for (const ring of this.data.water) {
       const shape = new THREE.Shape();
       let hsum = 0, n = 0;
@@ -254,16 +258,27 @@ export class Mini {
   private buildBuildings() {
     // window texture for the walls (multiplied by the wall colour)
     const c = document.createElement('canvas');
-    c.width = 32; c.height = 32;
+    c.width = 128; c.height = 128;
     const x = c.getContext('2d')!;
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 32, 32);
-    x.fillStyle = '#5d6f86'; x.fillRect(8, 9, 16, 13);
-    x.fillStyle = '#9fb3c8'; x.fillRect(8, 9, 16, 3);
-    x.fillStyle = '#e8e2d6'; x.fillRect(0, 29, 32, 3);
+    const e = document.createElement('canvas');
+    e.width = 128; e.height = 128;
+    const ex = e.getContext('2d')!;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128);
+    ex.fillStyle = '#000000'; ex.fillRect(0, 0, 128, 128);
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+      const ox = gx * 32, oy = gy * 32;
+      x.fillStyle = '#5d6f86'; x.fillRect(ox + 8, oy + 9, 16, 13);
+      x.fillStyle = '#9fb3c8'; x.fillRect(ox + 8, oy + 9, 16, 3);
+      x.fillStyle = '#e8e2d6'; x.fillRect(ox, oy + 29, 32, 3);
+      // night: about half the windows lit, in warm or cool light
+      const r = rnd();
+      if (r < 0.55) { ex.fillStyle = r < 0.42 ? '#ffd27a' : '#dfeaff'; ex.fillRect(ox + 8, oy + 9, 16, 13); }
+    }
     const win = new THREE.CanvasTexture(c);
-    win.wrapS = win.wrapT = THREE.RepeatWrapping;
-    win.colorSpace = THREE.SRGBColorSpace;
-    win.magFilter = THREE.NearestFilter;
+    const lit = new THREE.CanvasTexture(e);
+    for (const t of [win, lit]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; }
 
     const wp: number[] = [], wn: number[] = [], wu: number[] = [], wc: number[] = [];
     const rp: number[] = [], rc: number[] = [];
@@ -282,7 +297,7 @@ export class Mini {
         if (len < 0.01) continue;
         const A = this.w(x0, y0, base), B = this.w(x1, y1, base), C = this.w(x1, y1, top), D = this.w(x0, y0, top);
         const nrm = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3(0, 1, 0)).normalize();
-        const u0 = along / 3.4, u1 = (along + len) / 3.4, v1 = b.h / 3.2;
+        const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = b.h / 12.8;
         along += len;
         for (const [p, u, v] of [[A, u0, 0], [B, u1, 0], [C, u1, v1], [A, u0, 0], [C, u1, v1], [D, u0, v1]] as [THREE.Vector3, number, number][]) {
           wp.push(p.x, p.y, p.z); wn.push(nrm.x, nrm.y, nrm.z); wu.push(u, v); wc.push(col.r, col.g, col.b);
@@ -303,7 +318,9 @@ export class Mini {
     wg.setAttribute('normal', new THREE.Float32BufferAttribute(wn, 3));
     wg.setAttribute('uv', new THREE.Float32BufferAttribute(wu, 2));
     wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
-    const walls = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ map: win, vertexColors: true, side: THREE.DoubleSide }));
+    const wallMat = new THREE.MeshLambertMaterial({ map: win, vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color('#ffffff'), emissiveMap: lit, emissiveIntensity: 0 });
+    this.nightMats.push({ m: wallMat, day: 0, night: 1.6, prop: 'emissiveIntensity' });
+    const walls = new THREE.Mesh(wg, wallMat);
     walls.castShadow = true; walls.receiveShadow = true;
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
@@ -353,65 +370,137 @@ export class Mini {
     this.scene.add(crowns, trunks);
   }
 
-  /** flood water from the model frames (R = depth code, G = speed), on the model grid */
-  private buildFlood() {
-    const { nx, ny } = this.data.grid;
-    const mk = () => {
-      const t = new THREE.DataTexture(new Uint8Array(nx * ny * 2), nx, ny, THREE.RGFormat, THREE.UnsignedByteType);
-      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
-      t.needsUpdate = true;
+  /** street lights along roads, lamps by the canal and in the lawns, flood lights at big buildings (positions illustrative) */
+  private buildLamps() {
+    const glow = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d')!;
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c);
       return t;
+    })();
+    type Lamp = { x: number; y: number; z: number; h: number; c: string; r: number };
+    const lamps: Lamp[] = [];
+    const HALF = [8, 7, 6, 5, 4, 3, 2.3];
+    const WARM = '#d99a4e', WHITE = '#8ea4c6', SODIUM = '#d9893a';
+    for (const e of this.data.roads) {
+      if (e.t || e.c > 5) continue;
+      const p = e.p;
+      const gap = e.c <= 2 ? 55 : e.c <= 3 ? 45 : 48;
+      let carry = gap / 2, side = 1;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3];
+        const L = Math.hypot(x1 - x0, y1 - y0);
+        if (L < 0.01) continue;
+        const nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+        let d = carry;
+        while (d < L) {
+          const f = d / L;
+          const off = (HALF[e.c] + 1.2) * side;
+          const x = x0 + (x1 - x0) * f + nx * off, y = y0 + (y1 - y0) * f + ny * off;
+          const z = this.H(x, y) + (e.l > 0 ? e.l * 5.5 : 0);
+          lamps.push({ x, y, z, h: e.c <= 3 ? 7 : 5.5, c: e.c <= 2 ? SODIUM : WARM, r: e.c <= 3 ? 11 : 9 });
+          if (e.c <= 3) side = -side;
+          d += gap;
+        }
+        carry = d - L;
+      }
+    }
+    // canal banks (cool white)
+    for (const ring of this.data.water) {
+      let acc = 0;
+      for (let i = 0; i + 3 < ring.length; i += 2) {
+        acc += Math.hypot(ring[i + 2] - ring[i], ring[i + 3] - ring[i + 1]);
+        if (acc < 36) continue;
+        acc = 0;
+        lamps.push({ x: ring[i], y: ring[i + 1], z: this.H(ring[i], ring[i + 1]), h: 4.5, c: WHITE, r: 8 });
+      }
+    }
+    // lawns: a ring of garden lamps
+    for (const [bx, by] of this.data.birds) for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2, x = bx + Math.cos(a) * 28, y = by + Math.sin(a) * 28;
+      lamps.push({ x, y, z: this.H(x, y), h: 3.5, c: '#a89668', r: 7 });
+    }
+    // big buildings: flood lights at the corners of the footprint's box
+    for (const b of this.data.buildings) {
+      const r = b.r;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+      if ((x1 - x0) * (y1 - y0) < 1500) continue;
+      for (const [x, y] of [[x0 - 3, y0 - 3], [x1 + 3, y0 - 3], [x1 + 3, y1 + 3], [x0 - 3, y1 + 3]]) lamps.push({ x, y, z: this.H(x, y), h: 4, c: WHITE, r: 10 });
+    }
+    // keep them on the campus
+    const pu = this.data.pu;
+    const inside = (x: number, y: number) => {
+      let c = false;
+      for (let i = 0, j = pu.length - 2; i < pu.length; j = i, i += 2) {
+        const xi = pu[i], yi = pu[i + 1], xj = pu[j], yj = pu[j + 1];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
     };
-    this.floodTexA = mk(); this.floodTexB = mk();
-    const mask = new THREE.DataTexture(this.puMask, nx, ny, THREE.RedFormat, THREE.UnsignedByteType);
-    mask.needsUpdate = true;
-    const g = this.gridGeometry(2, 0.06);
-    this.floodMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: { time: this.timeUniform, A: { value: this.floodTexA }, B: { value: this.floodTexB }, M: { value: mask }, w: { value: 0 } },
-      vertexShader: `
-        uniform sampler2D A; uniform sampler2D B; uniform float w;
-        attribute vec2 duv; varying vec2 vUv; varying vec3 vW;
-        float cm(float c) { c *= 255.0; return c <= 200.0 ? c : 200.0 + (c - 200.0) * 10.0; }
-        void main() {
-          vUv = duv;
-          float d = mix(cm(texture2D(A, duv).r), cm(texture2D(B, duv).r), w) / 100.0;
-          vec3 p = position + vec3(0.0, d, 0.0);
-          vec4 wp = modelMatrix * vec4(p, 1.0); vW = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }`,
-      fragmentShader: `
-        uniform sampler2D A; uniform sampler2D B; uniform sampler2D M; uniform float w; uniform float time;
-        varying vec2 vUv; varying vec3 vW;
-        float cm(float c) { c *= 255.0; return c <= 200.0 ? c : 200.0 + (c - 200.0) * 10.0; }
-        void main() {
-          vec2 a = texture2D(A, vUv).rg, b = texture2D(B, vUv).rg;
-          float d = mix(cm(a.r), cm(b.r), w);
-          if (d < 3.0 || texture2D(M, vUv).r < 0.5) discard; // only water inside PU
-          float v = mix(a.g, b.g, w) * 255.0 / 50.0; // m/s
-          vec3 shallow = vec3(0.36, 0.66, 0.90), deep = vec3(0.04, 0.22, 0.58);
-          vec3 col = mix(shallow, deep, smoothstep(3.0, 90.0, d));
-          float s = sin(vW.x * 0.55 + time * (1.2 + v * 6.0)) * sin(vW.z * 0.6 - time * (0.9 + v * 4.0));
-          col += max(0.0, s) * min(1.0, v * 1.5 + 0.15) * 0.18;
-          float alpha = mix(0.72, 0.93, smoothstep(3.0, 40.0, d));
-          gl_FragColor = vec4(pow(col, vec3(2.2)), alpha);
-          #include <colorspace_fragment>
-        }`,
+    const L = lamps.filter((l) => inside(l.x, l.y));
+    this.lamps = L;
+
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color();
+    const poleGeo = new THREE.BoxGeometry(0.22, 1, 0.22); poleGeo.translate(0, 0.5, 0);
+    const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: '#4a4f57' }), L.length);
+    const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }), L.length);
+    const poolGeo = new THREE.PlaneGeometry(2, 2); poolGeo.rotateX(-Math.PI / 2);
+    const poolMat = new THREE.MeshBasicMaterial({ map: glow, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pools = new THREE.InstancedMesh(poolGeo, poolMat, L.length);
+    L.forEach((l, i) => {
+      m.compose(this.w(l.x, l.y, l.z), q, s.set(1, l.h, 1)); poles.setMatrixAt(i, m);
+      m.compose(this.w(l.x, l.y, l.z + l.h), q, s.set(1, 1, 1)); heads.setMatrixAt(i, m);
+      heads.setColorAt(i, col.set('#8a8f96'));
+      m.compose(this.w(l.x, l.y, l.z + 0.2), q, s.set(l.r, 1, l.r)); pools.setMatrixAt(i, m);
+      pools.setColorAt(i, col.set(l.c));
     });
-    const mesh = new THREE.Mesh(g, this.floodMat);
-    mesh.renderOrder = 2;
-    mesh.name = 'flood';
-    this.scene.add(mesh);
+    poles.castShadow = true;
+    pools.renderOrder = 3;
+    this.scene.add(poles, heads, pools);
+    this.lampHeads = heads;
+    this.nightMats.push({ m: poolMat, day: 0, night: 0.8, prop: 'opacity' });
+
+    // car headlights: a soft pool ahead of each vehicle at night
+    const hMat = new THREE.MeshBasicMaterial({ map: glow, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, color: '#fff1c2' });
+    this.headPools = new THREE.InstancedMesh(poolGeo, hMat, 600);
+    this.headPools.count = 0;
+    this.headPools.frustumCulled = false;
+    this.headPools.renderOrder = 3;
+    this.scene.add(this.headPools);
+    this.nightMats.push({ m: hMat, day: 0, night: 0.75, prop: 'opacity' });
   }
 
-  setFlood(f: FloodFrames | null) {
-    if (!this.floodTexA || !this.floodTexB || !this.floodMat) return;
-    const mesh = this.scene.getObjectByName('flood');
-    if (mesh) mesh.visible = !!f && this.options.flood;
-    if (!f) return;
-    if ((this.floodTexA.image.data as Uint8Array) !== f.a) { (this.floodTexA.image as { data: Uint8Array }).data = f.a; this.floodTexA.needsUpdate = true; }
-    if ((this.floodTexB.image.data as Uint8Array) !== f.b) { (this.floodTexB.image as { data: Uint8Array }).data = f.b; this.floodTexB.needsUpdate = true; }
-    this.floodMat.uniforms.w.value = f.w;
+  private lamps: { x: number; y: number; z: number; h: number; c: string; r: number }[] = [];
+  private lampHeads: THREE.InstancedMesh | null = null;
+  private lastNightColors = -1;
+
+  /** day ↔ night look: sky, sun/moon, lights, windows, water */
+  private applyNight(dt: number) {
+    const n0 = this.night;
+    this.night += (this.nightTarget - this.night) * Math.min(1, dt * 1.6);
+    if (Math.abs(this.night - this.nightTarget) < 0.002) this.night = this.nightTarget;
+    const n = this.night;
+    if (n === n0 && this.lastNightColors >= 0) return;
+    const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), n);
+    (this.scene.background as THREE.Color).copy(lerpC('#dfe8f0', '#0b1426'));
+    this.hemi.intensity = 1.25 + (0.28 - 1.25) * n;
+    this.hemi.color.copy(lerpC('#f3f7ff', '#4a5c8c'));
+    this.hemi.groundColor.copy(lerpC('#8a9a72', '#1a2030'));
+    this.sun.intensity = 2.4 + (0.5 - 2.4) * n;
+    this.sun.color.copy(lerpC('#fff1dc', '#a9c0ff'));
+    for (const x of this.nightMats) (x.m as unknown as Record<string, number>)[x.prop] = x.day + (x.night - x.day) * n;
+    if (this.waterMat) this.waterMat.uniforms.night.value = n;
+    if (this.lampHeads && Math.abs(n - this.lastNightColors) > 0.04) {
+      const col = new THREE.Color();
+      this.lamps.forEach((l, i) => this.lampHeads!.setColorAt(i, col.set('#8a8f96').lerp(new THREE.Color(l.c).multiplyScalar(1.4), n)));
+      if (this.lampHeads.instanceColor) this.lampHeads.instanceColor.needsUpdate = true;
+      this.lastNightColors = n;
+    }
   }
 
   private buildTraffic() {
@@ -432,7 +521,8 @@ export class Mini {
     mesh.visible = this.options.traffic;
     if (!this.options.traffic) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    let k = 0;
+    let k = 0, hk = 0;
+    const hp = this.headPools;
     for (const v of t.vehs) {
       const p = t.pose(v);
       if (p.hidden) continue;
@@ -448,7 +538,13 @@ export class Mini {
         mesh.setColorAt(k, col.set(part.c));
         k++;
       }
+      if (hp && this.night > 0.05 && hk < 600) {
+        const ahead = v.t.L / 2 + 5;
+        m.compose(this.w(p.x + p.hx * ahead, p.y + p.hy * ahead, gz + 0.25), q, s.set(5.5 * g, 1, 2.4 * g));
+        hp.setMatrixAt(hk++, m);
+      }
     }
+    if (hp) { hp.count = this.night > 0.05 && this.options.traffic ? hk : 0; hp.instanceMatrix.needsUpdate = true; }
     mesh.count = k;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -470,8 +566,8 @@ export class Mini {
   private drawBirds(t: number) {
     const mesh = this.birdMesh;
     if (!mesh) return;
-    mesh.visible = this.options.birds;
-    if (!this.options.birds) return;
+    mesh.visible = this.options.birds && this.night < 0.5;
+    if (!mesh.visible) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     let k = 0;
     for (const f of this.flocks) {
@@ -529,6 +625,7 @@ export class Mini {
       let r = dt;
       while (r > 1e-4) { const h = Math.min(0.05, r); this.traffic.step(h); r -= h; }
     }
+    this.applyNight(dt);
     this.drawTraffic();
     this.drawBirds(t);
     this.fitShadow();

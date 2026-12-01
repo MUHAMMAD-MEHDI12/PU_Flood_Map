@@ -24,17 +24,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Collect storm results (branches storm-<id>)
-        run: |
-          for id in $(node -e "import('./scripts/storms.mjs').then(m=>console.log(m.STORMS.map(s=>s.id).join(' ')))"); do
-            if git ls-remote --exit-code --heads origin "storm-$id" >/dev/null; then
-              git fetch -q --depth 1 origin "storm-$id"
-              mkdir -p "public/data/storms/$id"
-              git --work-tree="public/data/storms/$id" checkout FETCH_HEAD -- .
-              git reset -q
-            fi
-          done
-          node scripts/index.mjs
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
