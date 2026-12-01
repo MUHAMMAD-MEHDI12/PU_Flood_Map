@@ -84,7 +84,8 @@ export class Mini {
       }
     }
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x000000, 0); // the sky (colour, moon, stars) is drawn by the page behind the canvas
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25));
     this.renderer.setSize(el.clientWidth, el.clientHeight);
     this.renderer.shadowMap.enabled = !lowPower;
@@ -94,7 +95,6 @@ export class Mini {
     this.renderer.toneMappingExposure = 1.05;
     el.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color('#dfe8f0');
     const aspect = el.clientWidth / el.clientHeight;
     const F = 1400;
     this.camera = new THREE.OrthographicCamera((-F * aspect) / 2, (F * aspect) / 2, F / 2, -F / 2, -5000, 10000);
@@ -495,7 +495,6 @@ export class Mini {
     const n = this.night;
     if (n === n0 && this.lastNightColors >= 0) return;
     const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), n);
-    (this.scene.background as THREE.Color).copy(lerpC('#dfe8f0', '#0b1426'));
     this.hemi.intensity = 1.25 + (0.28 - 1.25) * n;
     this.hemi.color.copy(lerpC('#f3f7ff', '#4a5c8c'));
     this.hemi.groundColor.copy(lerpC('#8a9a72', '#1a2030'));

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Mini, type SceneData } from './engine';
 import { asset } from './asset';
 import Moon from './Moon';
+import Stars from './Stars';
 
 const lowPowerGuess = () => ((navigator.hardwareConcurrency || 8) <= 4) || (((navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8) <= 4) || window.innerWidth < 700;
 
@@ -48,12 +49,15 @@ export default function MiniApp() {
 
   return (
     <div className="fixed inset-0 select-none font-sans text-slate-800">
-      <div ref={el} className="absolute inset-0" />
+      {/* the sky, behind the transparent 3D canvas: day blue-grey, night deep blue with stars and the full moon */}
+      <div aria-hidden className="absolute inset-0 transition-[background] duration-[1500ms]" style={{ background: night ? 'linear-gradient(#050a18, #0b1426 55%, #141d33)' : 'linear-gradient(#d4e1ec, #dfe8f0 60%, #e6edf2)' }} />
+      <Stars on={night} />
       {/* full moon in the night sky (display only) */}
       <div aria-hidden className={`pointer-events-none absolute left-[62%] top-[11%] transition-opacity duration-[1500ms] ${night ? 'opacity-100' : 'opacity-0'}`}>
         <div className="absolute -inset-16 rounded-full" style={{ background: 'radial-gradient(circle, rgba(220,230,255,0.28) 0%, rgba(160,180,230,0.12) 35%, rgba(0,0,0,0) 70%)' }} />
         <Moon size={typeof window !== 'undefined' && window.innerWidth < 700 ? 84 : 104} />
       </div>
+      <div ref={el} className="absolute inset-0" />
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
