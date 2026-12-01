@@ -11,7 +11,7 @@ export default function Moon({ size = 96 }: { size?: number }) {
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3); // full phone-screen sharpness
     const S = Math.round(size * dpr);
     c.width = S; c.height = S;
     const x = c.getContext('2d')!;
@@ -33,10 +33,10 @@ export default function Moon({ size = 96 }: { size?: number }) {
       x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
     }
     // maria: soft-edged grey patches
-    x.filter = `blur(${Math.max(1, S / 90)}px)`;
+    x.filter = `blur(${Math.max(0.5, S / 200)}px)`; // just soften the edges a little
     const mare = (u: number, v: number, a: number, b: number, rot = 0, alpha = 0.55) => {
       const [px, py] = P(u, v);
-      x.fillStyle = `rgba(118,120,128,${alpha})`;
+      x.fillStyle = `rgba(108,110,120,${Math.min(0.85, alpha * 1.3)})`;
       x.beginPath(); x.ellipse(px, py, a * R, b * R, rot, 0, Math.PI * 2); x.fill();
     };
     // Oceanus Procellarum (large, irregular, west)
@@ -79,5 +79,5 @@ export default function Moon({ size = 96 }: { size?: number }) {
     x.fillStyle = limb; x.fillRect(0, 0, S, S);
     x.restore();
   }, [size]);
-  return <canvas ref={ref} style={{ width: size, height: size, borderRadius: '50%', boxShadow: '0 0 28px 6px rgba(235,240,255,0.5), 0 0 90px 28px rgba(170,190,240,0.22)' }} />;
+  return <canvas ref={ref} style={{ width: size, height: size, borderRadius: '50%', boxShadow: '0 0 18px 3px rgba(235,240,255,0.45), 0 0 80px 24px rgba(170,190,240,0.18)' }} />;
 }

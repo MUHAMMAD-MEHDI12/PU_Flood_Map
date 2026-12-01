@@ -98,15 +98,14 @@ export class Mini {
     const aspect = el.clientWidth / el.clientHeight;
     const F = 1400;
     this.camera = new THREE.OrthographicCamera((-F * aspect) / 2, (F * aspect) / 2, F / 2, -F / 2, -5000, 10000);
-    // looking 15° west of north, tilted 45° down (like the pixel-city maps)
-    const az = THREE.MathUtils.degToRad(15);
-    const R = 3000;
-    this.camera.position.set(Math.sin(az) * R * Math.SQRT1_2, R * Math.SQRT1_2, Math.cos(az) * R * Math.SQRT1_2);
+    // looking 15° west of north, tilted 45° down (like the pixel-city maps);
+    // on a tall phone screen turned 90° so the long campus runs up the screen
+    this.camera.position.set(0, 3000, 1);
     this.camera.lookAt(0, 0, 0);
     this.controls = new MapControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minZoom = 0.2;
+    this.controls.minZoom = 0.05;
     this.controls.maxZoom = 14;
     this.controls.minPolarAngle = THREE.MathUtils.degToRad(25);
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(62);
@@ -114,10 +113,7 @@ export class Mini {
     // while the map is being dragged or zoomed, skip the shadow redraw (the heaviest step)
     this.controls.addEventListener('start', () => { this.interacting = true; });
     this.controls.addEventListener('end', () => { this.interacting = false; this.idleAt = performance.now(); });
-    this.controls.target.copy(this.puCentre());
-    this.camera.position.add(this.controls.target);
-    this.camera.zoom = this.fitZoom();
-    this.camera.updateProjectionMatrix();
+    this.home();
 
     // light: soft sky + warm sun from the south-west, with shadows
     this.hemi = new THREE.HemisphereLight('#f3f7ff', '#8a9a72', 1.25);
@@ -689,21 +685,34 @@ export class Mini {
   }
 
   home() {
-    this.controls.target.copy(this.puCentre());
-    const az = THREE.MathUtils.degToRad(15);
+    const t = this.puCentre();
+    this.controls.target.copy(t);
+    const portrait = this.el.clientWidth / Math.max(1, this.el.clientHeight) < 0.85;
+    const az = THREE.MathUtils.degToRad(portrait ? 105 : 15);
     const R = 3000;
-    this.camera.position.set(Math.sin(az) * R * Math.SQRT1_2, R * Math.SQRT1_2, Math.cos(az) * R * Math.SQRT1_2).add(this.controls.target);
+    this.camera.position.set(Math.sin(az) * R * Math.SQRT1_2, R * Math.SQRT1_2, Math.cos(az) * R * Math.SQRT1_2).add(t);
+    this.camera.lookAt(t);
     this.camera.zoom = this.fitZoom();
     this.camera.updateProjectionMatrix();
   }
 
-  /** zoom that shows the whole campus */
+  /** zoom that fits the whole campus on screen, from the current view direction */
   fitZoom() {
+    const cam = this.camera;
+    cam.zoom = 1;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
     const p = this.data.pu;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
-    const aspect = this.el.clientWidth / Math.max(1, this.el.clientHeight);
-    return Math.min((1400 * aspect) / ((x1 - x0) * 1.16), 1400 / ((y1 - y0) * 0.8 * 1.2));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.length; i += 2) {
+      for (const h of [0, -40]) { // top of the ground and bottom of the slab
+        v.copy(this.w(p[i], p[i + 1], h)).project(cam);
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      }
+    }
+    // leave room for the title (top) and the control bar (bottom)
+    return Math.min(2 / ((x1 - x0) * 1.08), 2 / ((y1 - y0) * 1.35));
   }
 
   dispose() {

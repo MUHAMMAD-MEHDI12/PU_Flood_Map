@@ -50,9 +50,9 @@ export default function MiniApp() {
     <div className="fixed inset-0 select-none font-sans text-slate-800">
       <div ref={el} className="absolute inset-0" />
       {/* full moon in the night sky (display only) */}
-      <div aria-hidden className={`pointer-events-none absolute left-[64%] top-[9%] transition-opacity duration-[1500ms] ${night ? 'opacity-100' : 'opacity-0'}`}>
+      <div aria-hidden className={`pointer-events-none absolute left-[62%] top-[11%] transition-opacity duration-[1500ms] ${night ? 'opacity-100' : 'opacity-0'}`}>
         <div className="absolute -inset-16 rounded-full" style={{ background: 'radial-gradient(circle, rgba(220,230,255,0.28) 0%, rgba(160,180,230,0.12) 35%, rgba(0,0,0,0) 70%)' }} />
-        <Moon size={96} />
+        <Moon size={typeof window !== 'undefined' && window.innerWidth < 700 ? 84 : 104} />
       </div>
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
@@ -74,12 +74,13 @@ export default function MiniApp() {
           <Btn on={opt.tilt} k="tilt">Tilt-shift</Btn>
           <button onClick={() => mini.current?.home()} className="ml-auto rounded-full border border-slate-400 px-2.5 py-1 text-[11px] font-medium">⌂ Whole campus</button>
           <button onClick={() => setPanel(false)} className="text-[11px] text-slate-400" aria-label="Hide controls">▾</button>
+          <div className="w-full text-[9px] leading-tight text-slate-500 sm:hidden">GEM-15, ESA WorldCover, Overture Maps (heights assumed), © OpenStreetMap</div>
         </div>
       ) : (
         <button onClick={() => setPanel(true)} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/85 px-3 py-1 text-[11px] shadow">▴ Controls</button>
       )}
 
-      <div className={`pointer-events-none absolute right-3 top-3 max-w-[240px] text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
+      <div className={`pointer-events-none absolute right-3 top-3 hidden max-w-[240px] sm:block text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
         Ground: GEM-15, ESA WorldCover. Buildings: Overture Maps (heights assumed). Roads, canal: © OpenStreetMap. Drag to move, scroll to zoom, right-drag to turn.
       </div>
     </div>
