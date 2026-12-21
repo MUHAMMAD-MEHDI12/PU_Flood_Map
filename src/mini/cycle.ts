@@ -97,11 +97,110 @@ export function startTour(m: Mini, done: () => void) {
     get('notice').textContent = msg;
     toastUntil = elapsed + 2.5;
   }
+  let paused = false,
+    pace = 1,
+    aerial = 0,
+    finished = false;
+  const sky = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 8000);
+  sky.up.set(0, 0, -1);
+  const overlay = get('locator') as HTMLCanvasElement,
+    pen = overlay.getContext('2d')!;
+  const xs = m.data.pu.filter((_, i) => i % 2 === 0),
+    ys = m.data.pu.filter((_, i) => i % 2 === 1);
+  const west = Math.min(...xs),
+    east = Math.max(...xs),
+    north = Math.max(...ys),
+    south = Math.min(...ys);
+  function view(mode: number) {
+    aerial = mode;
+    overlay.hidden = !mode;
+    snap = true;
+    get('above').setAttribute('aria-pressed', String(mode === 1));
+    get('whole').setAttribute('aria-pressed', String(mode === 2));
+    get('above').textContent = mode === 1 ? 'Back to bike' : 'Overhead';
+    get('whole').textContent = mode === 2 ? 'Back to bike' : 'Campus';
+    if (expanded) toggleMap();
+  }
+  get('above').onclick = () => view(aerial === 1 ? 0 : 1);
+  get('whole').onclick = () => view(aerial === 2 ? 0 : 2);
+  function drawAbove() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      full = aerial === 2;
+    const cx = full ? (west + east) / 2 : pos.x,
+      cy = full ? (north + south) / 2 : pos.y;
+    const scale = full ? Math.min((w * 0.91) / (east - west), (h * 0.69) / (north - south)) : Math.min(w, h) / 185;
+    sky.left = -w / scale / 2;
+    sky.right = -sky.left;
+    sky.top = h / scale / 2;
+    sky.bottom = -sky.top;
+    sky.position.copy(m.w(cx, cy, 3900));
+    sky.lookAt(m.w(cx, cy, 0));
+    sky.updateProjectionMatrix();
+    m.scene.fog = null;
+    m.renderer.render(m.scene, sky);
+    m.scene.fog = fog;
+    const ratio = Math.min(2, devicePixelRatio);
+    if (overlay.width !== Math.round(w * ratio) || overlay.height !== Math.round(h * ratio)) {
+      overlay.width = Math.round(w * ratio);
+      overlay.height = Math.round(h * ratio);
+    }
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    const X = (p: Point) => w / 2 + (p.x - cx) * scale,
+      Y = (p: Point) => h / 2 - (p.y - cy) * scale;
+    const x = X(pos),
+      y = Y(pos);
+    pen.beginPath();
+    pen.moveTo(x, y);
+    for (const p of path) pen.lineTo(X(p), Y(p));
+    pen.lineJoin = 'round';
+    pen.lineWidth = 6;
+    pen.strokeStyle = '#ffffffbc';
+    pen.stroke();
+    pen.lineWidth = 3;
+    pen.strokeStyle = '#007e72';
+    pen.stroke();
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(-facing);
+    pen.fillStyle = '#1061d5';
+    pen.strokeStyle = 'white';
+    pen.lineWidth = 3;
+    pen.beginPath();
+    pen.moveTo(18, 0);
+    pen.lineTo(-11, -10);
+    pen.lineTo(-6, 0);
+    pen.lineTo(-11, 10);
+    pen.closePath();
+    pen.fill();
+    pen.stroke();
+    pen.restore();
+    pen.fillStyle = '#092c35';
+    pen.beginPath();
+    pen.roundRect(x - 40, y - 46, 80, 22, 10);
+    pen.fill();
+    pen.textAlign = 'center';
+    pen.fillStyle = 'white';
+    pen.font = 'bold 11px system-ui';
+    pen.fillText('You are here', x, y - 31);
+  }
+  function playback() {
+    get('mode').textContent = auto ? (paused ? '▶ Resume' : 'Ⅱ Pause') : finished ? '▶ Replay' : '▶ Play tour';
+    get('pace').hidden = !auto;
+    get('pace').textContent = pace + '×';
+  }
+  get('pace').onclick = () => {
+    pace = pace === 4 ? 1 : pace * 2;
+    playback();
+  };
   function select(i: number, guided = false) {
     auto = guided;
     target = i;
     ui.select.value = i < 0 ? '' : String(i);
-    get('mode').textContent = auto ? 'Stop tour' : 'Guided tour';
+    paused = false;
+    playback();
+    lastDraw = -1;
     path = i < 0 ? [] : clearPath(net.route(pos, net.destinations[i].stop), solid, net.onRoad);
     if (i >= 0 && !path.length) {
       toast('No connected route');
@@ -109,6 +208,7 @@ export function startTour(m: Mini, done: () => void) {
     }
   }
   function reset() {
+    finished = false;
     pos.x = spawn.x;
     pos.y = spawn.y;
     facing = yaw = initial;
@@ -117,7 +217,7 @@ export function startTour(m: Mini, done: () => void) {
     snap = true;
     keys.clear();
     select(-1);
-    toast('Faisal Auditorium · Ride with W or ▲');
+    toast('Play tour for an automatic ride');
   }
   function toggleMap() {
     expanded = !expanded;
@@ -165,6 +265,10 @@ export function startTour(m: Mini, done: () => void) {
   get('bell').onclick = ring;
   get('sound').onclick = () => sound(muted);
   const switchCam = () => {
+    if (aerial) {
+      view(0);
+      return;
+    }
     first = !first;
     snap = true;
     orbit = 0;
@@ -180,12 +284,17 @@ export function startTour(m: Mini, done: () => void) {
   };
   get('mode').onclick = () => {
     if (auto) {
-      select(-1);
-      speed = 0;
+      paused = !paused;
+      playback();
+      lastDraw = -1;
       return;
     }
-    stop = gap(pos, spawn) < 10 || gap(pos, net.start) < 10 ? 1 : 0;
+    if (finished) view(0);
+    // Start from the same connected road for every complete circuit.
+    reset();
+    stop = 1;
     select(stop, true);
+    toast('Automatic tour · ' + net.destinations.length + ' stops');
   };
   function press(k: string) {
     if (auto && ['a', 'd', 'w', 's', ' '].includes(k)) select(target);
@@ -272,7 +381,15 @@ export function startTour(m: Mini, done: () => void) {
     c.translate(-pos.x, pos.y);
     c.lineCap = 'round';
     c.beginPath();
+    const range = 235 / zoom;
     for (const { a, b } of net.active) {
+      if (
+        Math.min(a.x, b.x) > pos.x + range ||
+        Math.max(a.x, b.x) < pos.x - range ||
+        Math.min(a.y, b.y) > pos.y + range ||
+        Math.max(a.y, b.y) < pos.y - range
+      )
+        continue;
       c.moveTo(a.x, -a.y);
       c.lineTo(b.x, -b.y);
     }
@@ -321,17 +438,21 @@ export function startTour(m: Mini, done: () => void) {
     ui.title.textContent = target >= 0 ? net.destinations[target].name : near < 210 ? here.name : 'Campus roads';
     const remaining = path.reduce((s, q, i) => s + gap(q, path[i - 1] || pos), 0);
     ui.subtitle.textContent = path.length
-      ? Math.round(remaining) + ' m to road stop · ' + Math.ceil(remaining / Math.max(3, speed) / 60) + ' min'
+      ? (auto ? 'Stop ' + (stop || net.destinations.length) + '/' + net.destinations.length + ' · ' : '') +
+        Math.round(remaining) +
+        ' m to road stop'
       : near < 210
         ? Math.round(near) + ' m away · Free ride'
         : 'Free ride';
-    get('speed').textContent = (speed * 3.6).toFixed(1) + ' km/h';
+    get('speed').textContent = paused ? 'Paused' : (speed * 3.6).toFixed(1) + ' km/h';
     get('distance').textContent =
       Math.floor(distance) + ' m  ·  ' + Math.floor(elapsed / 60) + ':' + String(Math.floor(elapsed % 60)).padStart(2, '0');
     if (elapsed > toastUntil) get('notice').textContent = '';
   }
   reset();
   m.tourFrame = (dt) => {
+    if (auto && paused) dt = 0;
+    else if (auto) dt *= pace;
     elapsed += dt;
     const turn = Number(keys.has('a')) - Number(keys.has('d'));
     while (path.length && gap(pos, path[0]) < (auto ? 0.06 : 4)) path.shift();
@@ -342,7 +463,14 @@ export function startTour(m: Mini, done: () => void) {
       if (auto && stop !== 0) {
         stop = (stop + 1) % net.destinations.length;
         select(stop, true);
-      } else select(-1);
+      } else {
+        finished = auto;
+        select(-1);
+        if (finished) {
+          view(2);
+          toast('Tour complete · ' + (distance / 1000).toFixed(1) + ' km');
+        }
+      }
     }
     const brake = keys.has('s') || keys.has(' '),
       pedal = auto || keys.has('w');
@@ -367,7 +495,7 @@ export function startTour(m: Mini, done: () => void) {
     root.position.copy(m.w(pos.x, pos.y, h));
     root.rotation.set(-turn * speed * 0.018, facing, 0, 'YXZ');
     bike.animate(speed ? step : 0, turn, pedal);
-    root.visible = !first;
+    root.visible = aerial !== 0 || !first;
     if (drag === undefined) orbit *= Math.exp(-dt * 3);
     const angle = facing + orbit,
       dx = Math.cos(angle),
@@ -396,12 +524,13 @@ export function startTour(m: Mini, done: () => void) {
     light.position.copy(root.position).y += 1;
     light.target.position.copy(aim).y -= 1.7;
     fog.color.set(0xbddcf1).lerp(new T.Color(0x101e36), m.night);
-    if (!muted) audio.update(speed);
-    if (elapsed - lastDraw > 0.1) {
+    if (!muted) audio.update(paused ? 0 : speed);
+    if (elapsed - lastDraw > (auto ? pace : 1) * 0.1) {
       lastDraw = elapsed;
       hud();
     }
-    m.renderer.render(m.scene, camera);
+    if (aerial) drawAbove();
+    else m.renderer.render(m.scene, camera);
   };
   return exit;
 }
