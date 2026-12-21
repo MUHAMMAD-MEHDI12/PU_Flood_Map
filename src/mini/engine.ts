@@ -8,7 +8,7 @@ import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/Horizontal
 import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrafficSim, TYPES, type RoadEdge } from './traffic';
-import { Students } from './students';
+import { Students, Pieces } from './students';
 
 /**
  * PU in miniature: an orthographic, tilted 3D model of the campus built from open
@@ -58,11 +58,12 @@ export class Mini {
   timeUniform = { value: 0 };
   traffic: TrafficSim | null = null;
   trafficMesh: THREE.InstancedMesh | null = null;
-  birdMesh: THREE.InstancedMesh | null = null;
+  birdMesh: Pieces | null = null;
   options = { tilt: true, traffic: true, birds: true, students: true, lowPower: false };
   students: Students | null = null;
   private raf = 0;
   private flocks: { x: number; y: number; r: number; phase: number; n: number; alt: number }[] = [];
+  tourFrame?: (dt:number)=>void;
   onFrame?: () => void;
 
   private el: HTMLElement;
@@ -112,7 +113,7 @@ export class Mini {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minZoom = 0.05;
-    this.controls.maxZoom = 14;
+    this.controls.maxZoom = 72;
     this.controls.minPolarAngle = THREE.MathUtils.degToRad(25);
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(62);
     this.controls.zoomToCursor = true;
@@ -141,6 +142,9 @@ export class Mini {
     this.buildHedges();
     this.buildLamps();
     this.students = new Students(this, lowPower ? 220 : 650);
+    this.paintRoads();
+    this.buildStudy(groundTex);
+    this.buildPlane();
     this.buildTraffic();
     this.buildBirds();
 
@@ -611,12 +615,20 @@ export class Mini {
     }
   }
 
+  private tyres = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: '#24252a' }),
+    1600,
+  );
   private buildTraffic() {
+    this.tyres.frustumCulled = false;
+    this.tyres.count = 0;
+    this.scene.add(this.tyres);
     this.traffic = new TrafficSim(this.data.roads, this.options.lowPower ? 90 : 200);
     this.traffic.spawn(this.traffic.target(), true);
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);
-    this.trafficMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), 1200);
+    this.trafficMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), 4000);
     this.trafficMesh.castShadow = false;
     this.trafficMesh.count = 0;
     this.trafficMesh.frustumCulled = false;
@@ -624,12 +636,19 @@ export class Mini {
   }
 
   private drawTraffic() {
-    const t = this.traffic, mesh = this.trafficMesh;
+    const t = this.traffic,
+      mesh = this.trafficMesh;
     if (!t || !mesh) return;
-    mesh.visible = this.options.traffic;
+    this.tyres.count = 0;
+    this.tyres.visible = mesh.visible = this.options.traffic;
     if (!this.options.traffic) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    let k = 0, hk = 0;
+    const m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      s = new THREE.Vector3(),
+      col = new THREE.Color(),
+      up = new THREE.Vector3(0, 1, 0);
+    let k = 0,
+      hk = 0;
     const hp = this.headPools;
     for (const v of t.vehs) {
       const p = t.pose(v);
@@ -639,12 +658,35 @@ export class Mini {
       q.setFromAxisAngle(up, ang);
       const gz = this.H(p.x, p.y) + p.z;
       for (const part of v.t.parts(v.color)) {
-        if (k >= 1200) break;
-        const px = p.x + p.hx * part.off * g, py = p.y + p.hy * part.off * g;
+        const px = p.x + p.hx * part.off * g,
+          py = p.y + p.hy * part.off * g;
         m.compose(this.w(px, py, gz + part.b * g), q, s.set(part.l * g, (part.h - part.b) * g, part.w * g));
         mesh.setMatrixAt(k, m);
         mesh.setColorAt(k, col.set(part.c));
         k++;
+      }
+      const wheel = v.t.name === 'moto' ? 0.29 : v.t.W > 2 ? 0.51 : 0.33;
+      for (const side of [-1, 1]) {
+        const offset = side * (v.t.W * 0.5 - 0.07);
+        const place = (along: number, across: number, height: number) => {
+          return this.w(p.x + (p.hx * along + p.hy * across) * g, p.y + (p.hy * along - p.hx * across) * g, gz + height * g);
+        };
+        for (const axle of [-1, 1]) {
+          const lateral = v.t.name === 'moto' ? 0 : offset;
+          if (!lateral && side < 0) continue;
+          m.compose(place(axle * v.t.L * 0.32, lateral, wheel), q, s.set(wheel * g, wheel * g, 0.23 * g));
+          this.tyres.setMatrixAt(this.tyres.count++, m);
+        }
+        for (const end of [-1, 1]) {
+          m.compose(place(end * v.t.L * 0.5, offset * 0.74, 0.63), q, s.set(0.09 * g, 0.18 * g, 0.24 * g));
+          mesh.setMatrixAt(k, m);
+          mesh.setColorAt(k++, col.set(end > 0 ? '#fff4c4' : '#df3022'));
+        }
+      }
+      if (v.t.name === 'car') {
+        m.compose(this.w(p.x - 0.25 * p.hx * g, p.y - 0.25 * p.hy * g, gz + 1.47 * g), q, s.set(1.91 * g, 0.1 * g, 1.54 * g));
+        mesh.setMatrixAt(k, m);
+        mesh.setColorAt(k++, col.set(v.color));
       }
       if (hp && this.night > 0.05 && hk < 600) {
         const ahead = v.t.L / 2 + 5;
@@ -652,51 +694,225 @@ export class Mini {
         hp.setMatrixAt(hk++, m);
       }
     }
-    if (hp) { hp.count = this.night > 0.05 && this.options.traffic ? hk : 0; hp.instanceMatrix.needsUpdate = true; }
+    this.tyres.instanceMatrix.needsUpdate = true;
+    if (hp) {
+      hp.count = this.night > 0.05 && this.options.traffic ? hk : 0;
+      hp.instanceMatrix.needsUpdate = true;
+    }
     mesh.count = k;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** white pigeons that take off together, circle and settle (display only) */
-  private buildBirds() {
+  private study = new Pieces(3000);
+  private buildStudy(tex: THREE.Texture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 768;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(tex.image as HTMLImageElement, 0, 0, 768, 768);
+    const pixels = ctx.getImageData(0, 0, 768, 768).data;
+    const grass = (x: number, y: number) => {
+      const i = 4 * (Math.floor((384 * x) / this.cx) + 768 * Math.floor((-384 * y) / this.cz));
+      return pixels[i + 3] > 180 && pixels[i + 1] > pixels[i] + 3 && pixels[i + 1] > pixels[i + 2] + 12;
+    };
+    const sites: number[][] = [];
+    const o = new THREE.Object3D(),
+      group = this.study;
+    // Low-discrepancy samples keep the same lawn groups across reloads.
+    for (let i = 1; i <= 6000 && sites.length < 48; i++) {
+      const x = 2 * this.cx * ((i * 0.754877666) % 1),
+        y = -2 * this.cz * ((i * 0.569840291) % 1);
+      if (!grass(x, y) || !this.inside(x, y) || sites.some(([a, b]) => Math.hypot(a - x, b - y) < 85)) continue;
+      if (![0, 1, 2, 3, 4, 5, 6, 7].every((j) => grass(x + 7 * Math.cos(j * 0.7854), y + 7 * Math.sin(j * 0.7854)))) continue;
+      if (this.data.trees.some(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < (r + 4) ** 2)) continue;
+      sites.push([x, y]);
+      for (let j = 0; j < 2 + (i % 2); j++) {
+        const a = i * 2.4 + (j * 2 * Math.PI) / (2 + (i % 2));
+        const px = x - 2.1 * Math.sin(a),
+          py = y + 2.1 * Math.cos(a);
+        o.position.copy(this.w(px, py, this.H(px, py) + 0.08));
+        o.rotation.y = a;
+        o.scale.setScalar(1.5);
+        o.updateMatrix();
+        const m = o.matrix,
+          shirt = ['#b35237', '#f6e7be', '#237578', '#455fa0'][(i + j) % 4];
+        group.part(m, '#b78764', 0, 0.02, 0.34, 1.35, 0.04, 1.72);
+        group.part(m, shirt, 0, 0.6, 0.04, 0.6, 0.78, 0.42, 0.13);
+        group.part(m, '#c88c61', 0, 1.19, 0.12, 0.42, 0.45, 0.41, 0.22);
+        group.part(m, '#271e23', 0, 1.36, 0.09, 0.46, 0.22, 0.48, 0.22);
+        group.part(m, '#344254', -0.51, 0.28, -0.19, 0.31, 0.5, 0.4);
+        for (const side of [-1, 1]) {
+          group.part(m, '#263549', side * 0.18, 0.19, 0.46, 0.3, 0.26, 1);
+          group.part(m, shirt, side * 0.34, 0.72, 0.26, 0.16, 0.16, 0.55, 0.48);
+          group.part(m, '#c88c61', side * 0.3, 0.58, 0.59, 0.14, 0.13, 0.32);
+        }
+        group.part(m, '#bbc3cb', 0, 0.37, 0.74, 0.86, 0.05, 0.58);
+        group.part(m, '#283446', 0, 0.405, 0.8, 0.74, 0.02, 0.3);
+        group.part(m, '#596574', 0, 0.71, 1.09, 0.86, 0.66, 0.055, 0.24);
+        group.part(m, '#a7e7fc', 0, 0.72, 1.055, 0.77, 0.56, 0.02, 0.24);
+        for (let row = 0; row < 3; row++)
+          group.part(m, '#497eaa', -0.08, 0.85 - row * 0.09, 1.07 - row * 0.022, 0.45 - row * 0.08, 0.028, 0.015, 0.24);
+      }
+    }
+    group.finish();
+    this.scene.add(group);
+  }
+
+  private paintRoads() {
+    const positions: number[] = [];
+    for (const e of this.data.roads) {
+      if (e.t || e.l !== 0 || e.c > 5) continue;
+      const p = e.p,
+        edge = HALF[e.c] - 0.45;
+      const lanes = e.o ? e.n || (e.c <= 2 ? 2 : 1) : 2 * (e.n ? Math.max(1, Math.floor(e.n / 2)) : e.c <= 2 ? 2 : 1);
+      const spacing = [3.5, 3.4, 3.3, 3.2, 3, 2.4][e.c];
+      let total = 0;
+      for (let j = 0; j + 3 < p.length; j += 2) total += Math.hypot(p[j + 2] - p[j], p[j + 3] - p[j + 1]);
+      let start = 0;
+      for (let j = 0; j + 3 < p.length; j += 2) {
+        const dx = p[j + 2] - p[j],
+          dy = p[j + 3] - p[j + 1],
+          len = Math.hypot(dx, dy);
+        if (!len) continue;
+        const point = (d: number, offset: number) => {
+          const x = p[j] + (dx * d - dy * offset) / len,
+            y = p[j + 1] + (dy * d + dx * offset) / len;
+          return this.w(x, y, this.H(x, y) + 0.13);
+        };
+        for (let d = Math.max(0, 5 - start); d < Math.min(len, total - start - 5);) {
+          const phase = (start + d) % 7;
+          const end = Math.min(len, total - start - 5, d + 2, d + (phase < 3 ? 3 : 7) - phase);
+          if (end <= d + 1e-6) {
+            d += 0.00001;
+            continue;
+          }
+          const stripe = (offset: number) => {
+            const a = point(d, offset - 0.11),
+              b = point(d, offset + 0.11),
+              c = point(end, offset + 0.11),
+              f = point(end, offset - 0.11);
+            for (const v of [a, c, b, a, f, c]) positions.push(v.x, v.y, v.z);
+          };
+          stripe(edge);
+          stripe(-edge);
+          if (phase < 3) for (let k = 1; k < lanes; k++) stripe((k - lanes / 2) * spacing);
+          d = end;
+        }
+        start += len;
+      }
+    }
     const geo = new THREE.BufferGeometry();
-    // a simple "V": two wings
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, -0.9, 0.25, -0.1, 0, 0, -0.35, 0, 0, 0.35, 0.9, 0.25, -0.1, 0, 0, -0.35], 3));
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.computeVertexNormals();
-    let total = 0;
-    this.flocks = this.data.birds.map(([x, y], i) => { const n = 8 + (i % 6); total += n; return { x, y, r: 35 + (i % 5) * 12, phase: i * 37.7, n, alt: 18 + (i % 4) * 6 }; });
-    this.birdMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }), total);
-    this.birdMesh.frustumCulled = false;
+    const lines = new THREE.Mesh(
+      geo,
+      new THREE.MeshLambertMaterial({
+        color: '#faf8ee',
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    lines.receiveShadow = true;
+    this.scene.add(lines);
+  }
+  private plane = new THREE.Group();
+  private buildPlane() {
+    const jet = this.plane;
+    const shell = new THREE.MeshLambertMaterial({ color: '#f8f8f4' });
+    const oval = (x: number, y: number, z: number, l: number, h: number, w: number, mat: THREE.Material) => {
+      const obj = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), mat);
+      obj.scale.set(l, h, w);
+      obj.position.set(x, y, z);
+      jet.add(obj);
+    };
+    oval(0, 0, 0, 20, 2.1, 2, shell);
+    const glass = new THREE.MeshLambertMaterial({ color: '#223646' });
+    oval(17.6, 0.62, 0, 1.55, 0.54, 1, glass);
+    const parts = new Pieces(80),
+      m = new THREE.Matrix4();
+    jet.add(parts);
+    for (const side of [-1, 1]) {
+      parts.part(m, '#e6eaed', -1, 0, side * 9, 4.1, 0.56, 19, side * 0.065, side * 0.38);
+      parts.part(m, '#0b6557', -15.6, 0.6, side * 3.5, 2.4, 0.36, 8, 0, side * 0.4);
+      oval(2, -1.54, side * 7, 3, 1.15, 1.15, shell);
+      oval(4.1, -1.54, side * 7, 0.32, 0.83, 0.83, glass);
+      parts.part(m, '#0b6557', -0.4, 0.1, side * 1.74, 21, 0.45, 0.57);
+      for (let k = -12; k < 14; k++) parts.part(m, '#152733', k, 0.58, side * 1.92 * Math.sqrt(1 - (k * k) / 400), 0.44, 0.41, 0.18);
+      parts.part(m, side > 0 ? '#18ac6b' : '#ed4037', -4.4, -0.58, side * 17.7, 3, 0.75, 0.5, 0, side * 0.38);
+    }
+    parts.part(m, '#0b6557', -16, 3, 0, 3.6, 7, 0.46, 0, 0, 0.39);
+    parts.finish();
+    jet.scale.setScalar(1.55);
+    jet.rotation.y = 0.33;
+    this.scene.add(jet);
+  }
+  private fly(t: number) {
+    const d = (((t + 24) % 64) - 32) * 110;
+    const centre = this.puCentre();
+    this.plane.position.set(centre.x + d * Math.cos(0.33), 165, centre.z - d * Math.sin(0.33));
+  }
+
+  private buildBirds() {
+    this.flocks = this.data.birds.map(([x, y], i) => ({
+      x,
+      y,
+      r: 35 + (i % 5) * 12,
+      phase: i * 37.7,
+      n: 8 + (i % 6),
+      alt: 23 + (i % 4) * 7,
+    }));
+    this.birdMesh = new Pieces(Math.max(1, this.flocks.length * 13 * 6), new THREE.SphereGeometry(0.5, 7, 5));
     this.scene.add(this.birdMesh);
   }
 
   private drawBirds(t: number) {
-    const mesh = this.birdMesh;
-    if (!mesh) return;
-    mesh.visible = this.options.birds && this.night < 0.5;
-    if (!mesh.visible) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-    let k = 0;
-    for (const f of this.flocks) {
-      // each flock flies for 50 s every 3 minutes, on its own clock
-      const cyc = (t + f.phase) % 180;
-      const flying = cyc < 50;
-      const lift = flying ? Math.min(1, cyc / 6, (50 - cyc) / 6) : 0;
+    const birds = this.birdMesh;
+    if (!birds) return;
+    birds.visible = this.options.birds && this.night < 0.5;
+    if (!birds.visible) return;
+    birds.count = 0;
+    const o = new THREE.Object3D();
+    this.flocks.forEach((f, i) => {
+      // Pigeons, parakeets and kites have different spans and glide times.
+      const kind = i % 3,
+        size = [1.25, 1.1, 2.1][kind];
+      const body = ['#aab1be', '#6aa844', '#694532'][kind],
+        wing = ['#485565', '#237e45', '#372c29'][kind];
       for (let b = 0; b < f.n; b++) {
-        if (!flying) { m.makeScale(0, 0, 0); mesh.setMatrixAt(k++, m); continue; }
-        const a = cyc * 0.35 + b * 0.5 + Math.sin(b * 12.9) * 0.3;
-        const rr = f.r + Math.sin(b * 7.1 + cyc) * 6;
-        const x = f.x + Math.cos(a) * rr, y = f.y + Math.sin(a) * rr;
-        const h = this.H(f.x, f.y) + 2 + (f.alt + Math.sin(b * 3.3 + cyc * 0.8) * 3) * lift;
-        const dirAng = Math.atan2(-Math.cos(a), -Math.sin(a));
-        q.setFromEuler(new THREE.Euler(0, dirAng, 0));
-        const flap = 0.5 + 0.5 * Math.sin(t * 14 + b * 2.1);
-        m.compose(this.w(x, y, h), q, s.set(1.2, 0.3 + flap * 1.4, 1.2));
-        mesh.setMatrixAt(k++, m);
+        const a = t * [0.25, 0.33, 0.18][kind] + f.phase + b * 0.46;
+        const r = f.r + Math.sin(b * 7.1 + t) * 6;
+        const x = f.x + Math.cos(a) * r,
+          y = f.y + Math.sin(a) * r;
+        o.position.copy(this.w(x, y, this.H(f.x, f.y) + f.alt + 3 * Math.sin(t + b) + kind * 4));
+        o.rotation.set(0, -a - Math.PI / 2, 0);
+        o.scale.setScalar(size);
+        o.updateMatrix();
+        const m = o.matrix,
+          flap = kind === 2 && Math.sin(t + b) < 0.65 ? 0.12 : 0.63 * Math.sin(t * [14, 19, 7][kind] + b);
+        birds.part(m, body, 0, 0, 0, 0.34, 0.32, 1);
+        birds.part(m, wing, 0, 0.1, 0.44, 0.28, 0.29, 0.33);
+        birds.part(m, kind === 1 ? '#ed5831' : '#cc933a', 0, 0.08, 0.64, 0.12, 0.11, 0.2);
+        birds.part(m, wing, 0, 0, -0.52, 0.38, 0.09, kind === 1 ? 1.1 : 0.57);
+        for (const side of [-1, 1])
+          birds.part(
+            m,
+            wing,
+            side * 0.57 * Math.cos(flap),
+            0.57 * Math.sin(flap),
+            -0.04,
+            1.32,
+            0.105,
+            0.49,
+            0,
+            side * 0.16,
+            side * flap,
+          );
       }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
+    });
+    birds.finish();
   }
 
   resize = () => {
@@ -735,6 +951,8 @@ export class Mini {
     }
     this.applyNight(dt);
     this.drawTraffic();
+    this.fly(t);
+    this.study.visible=this.options.students && this.night<.65;
     this.drawBirds(t);
     this.students?.update(dt, this.options.students, this.night);
     // shadows: redraw only when the view has moved
@@ -747,7 +965,8 @@ export class Mini {
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.tiltH.enabled = this.tiltV.enabled = this.options.tilt;
-    this.composer.render();
+    if (this.tourFrame) this.tourFrame(dt);
+    else this.composer.render();
     this.adapt(dt);
     this.onFrame?.();
   };
@@ -826,3 +1045,4 @@ export class Mini {
 }
 
 export { TYPES };
+
