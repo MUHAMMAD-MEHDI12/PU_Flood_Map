@@ -61,7 +61,21 @@ export function roads(m: Mini) {
   const connected = new Set([start]);
   for (const v of connected) for (const w of v.links) connected.add(w);
   const nodes = [...connected];
-  const destinations = places.map((p) => ({ ...p, stop: nearest(nodes, p) })).filter((p) => gap(p, p.stop) < 200);
+  const destinations: (Point & { name: string; id: number; stop: Junction })[] = places
+    .map((p) => ({ ...p, stop: nearest(nodes, p) }))
+    .filter((p) => gap(p, p.stop) < 200);
+  // Scenic turns on the connected campus network, in scene metres.
+  const turns = [
+    ['North campus', 3655.3, -713.4],
+    ['Western approach', 2617.3, -1246.1],
+    ['Southwest loop', 3038.5, -2092.1],
+    ['South campus', 3834.7, -2604.7],
+  ] as const;
+  destinations.splice(
+    2,
+    0,
+    ...turns.map(([name, x, y], i) => ({ name: name as string, id: -1 - i, x, y, stop: nearest(nodes, { x, y }) })),
+  );
   function route(from: Point, end: Junction) {
     const source = nearest(nodes, from),
       queue = new Set([source]),
