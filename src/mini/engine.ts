@@ -63,7 +63,6 @@ export class Mini {
   students: Students | null = null;
   private raf = 0;
   private flocks: { x: number; y: number; r: number; phase: number; n: number; alt: number }[] = [];
-  tourFrame?: (dt:number)=>void;
   onFrame?: () => void;
 
   private el: HTMLElement;
@@ -965,8 +964,7 @@ export class Mini {
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.tiltH.enabled = this.tiltV.enabled = this.options.tilt;
-    if (this.tourFrame) this.tourFrame(dt);
-    else this.composer.render();
+    this.composer.render();
     this.adapt(dt);
     this.onFrame?.();
   };
