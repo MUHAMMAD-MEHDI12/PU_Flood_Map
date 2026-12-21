@@ -33,17 +33,32 @@ export function tourUI() {
 #pu-ride .actions{right:8px;top:8px}#pu-ride #place{max-width:190px}
 }
 @media(max-width:660px){#pu-ride .actions{top:88px;left:8px;right:auto;max-width:98vw;justify-content:flex-start}#pu-ride select{max-width:42vw}#pu-ride .tools{bottom:134px}#pu-ride #notice{top:33%}}
+#pu-ride #locator{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pu-ride .tools{flex-wrap:wrap;justify-content:flex-end;max-width:47vw}
+#pu-ride .hint{bottom:73px}
+#pu-ride #pace[hidden]{display:none}
+@media(max-width:660px){
+#pu-ride .tools{max-width:96vw;bottom:135px}
+#pu-ride .actions{gap:3px}
+#pu-ride select{max-width:32vw}
+#pu-ride #notice{top:41%}
+#pu-ride .tools button{padding:4px 7px}
+}
 </style>
 <div class="row pos"><button id="radar" title="Expand map (M)"><canvas width="320" height="320"></canvas></button><div class="card" id="place"><small>PU Cycle Tour</small><strong></strong><span></span></div></div>
-<div class="row actions"><select aria-label="Ride destination"><option value="">Free ride</option></select><button id="mode">Guided tour</button><button id="leave">Exit tour</button></div>
+<div class="row actions"><select aria-label="Ride destination"><option value="">Free ride</option></select><button id="mode">▶ Play tour</button><button id="pace" title="Tour speed">1×</button><button id="leave">Exit tour</button></div>
 <div id="notice" class="card"></div>
 <div class="card readout"><small>Ride stats</small><strong id="speed"></strong><span id="distance"></span></div>
 <div class="hint">WASD · Ride &nbsp; Space · Brake &nbsp; Drag · Look &nbsp; B · Bell &nbsp; R · Reset</div>
-<div class="row tools"><button id="reset">Reset</button><button id="camera">Camera</button><button id="sound">Sound off</button><button id="full" title="Fullscreen">⛶</button></div>
+<div class="row tools"><button id="above">Overhead</button><button id="whole">Campus</button><button id="reset">Reset</button><button id="camera">Camera</button><button id="sound">Sound off</button><button id="full" title="Fullscreen">⛶</button></div>
 <div class="pad" style="left:8px"><button data-key="a">◀</button><button data-key="d">▶</button><button id="bell" aria-label="Bell">♬</button></div><div class="pad" style="right:8px"><button data-key="s">▼</button><button data-key="w">▲</button></div>`;
+  const overlay = document.createElement('canvas');
+  overlay.id = 'locator';
+  overlay.hidden = true;
+  el.prepend(overlay);
   document.body.append(el);
   const get = (id: string) => el.querySelector<HTMLElement>('#' + id)!;
-  const map = el.querySelector('canvas')!,
+  const map = el.querySelector<HTMLCanvasElement>('#radar canvas')!,
     c = map.getContext('2d')!;
   return {
     el,
