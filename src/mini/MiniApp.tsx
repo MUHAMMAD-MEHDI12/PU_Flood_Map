@@ -13,7 +13,7 @@ export default function MiniApp() {
   const mini = useRef<Mini | null>(null);
   const [loading, setLoading] = useState('Loading the campus…');
   const [night, setNight] = useState(false);
-  const [opt, setOpt] = useState({ tilt: true, traffic: true, birds: true });
+  const [opt, setOpt] = useState({ tilt: true, traffic: true, birds: true, students: true });
   const [panel, setPanel] = useState(true);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function MiniApp() {
   useEffect(() => {
     const m = mini.current;
     if (!m) return;
-    m.options.tilt = opt.tilt; m.options.traffic = opt.traffic; m.options.birds = opt.birds;
+    m.options.tilt = opt.tilt; m.options.traffic = opt.traffic; m.options.birds = opt.birds; m.options.students = opt.students;
     m.nightTarget = night ? 1 : 0;
   }, [opt, night, loading]);
 
@@ -50,7 +50,13 @@ export default function MiniApp() {
   return (
     <div className="fixed inset-0 select-none font-sans text-slate-800">
       {/* the sky, behind the transparent 3D canvas: day blue-grey, night deep blue with stars and the full moon */}
-      <div aria-hidden className="absolute inset-0 transition-[background] duration-[1500ms]" style={{ background: night ? 'linear-gradient(#050a18, #0b1426 55%, #141d33)' : 'linear-gradient(#d4e1ec, #dfe8f0 60%, #e6edf2)' }} />
+      <div aria-hidden className="absolute inset-0 transition-[background] duration-[1500ms]" style={{ background: night ? 'linear-gradient(#050a18, #0b1426 55%, #141d33)' : 'linear-gradient(#4f9fe0, #8cc4ef 55%, #cfe6f7)' }} />
+      {/* soft white clouds drifting across the day sky (display only) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-[1500ms]" style={{ opacity: night ? 0 : 1 }}>
+        {[[6, 8, 260, 0], [38, 4, 200, -18], [64, 13, 300, -36], [20, 22, 180, -50], [82, 26, 220, -9]].map(([l, t, w, d], i) => (
+          <div key={i} className="mini-cloud" style={{ left: `${l}%`, top: `${t}%`, width: w, height: w * 0.32, animationDelay: `${d}s` }} />
+        ))}
+      </div>
       <Stars on={night} />
       {/* full moon in the night sky (display only) */}
       <div aria-hidden className={`pointer-events-none absolute left-[62%] top-[11%] transition-opacity duration-[1500ms] ${night ? 'opacity-100' : 'opacity-0'}`}>
@@ -63,7 +69,7 @@ export default function MiniApp() {
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
         <div className={`text-[11px] font-semibold uppercase tracking-wider drop-shadow-sm ${night ? 'text-slate-300' : 'text-slate-600'}`}>University of the Punjab, Lahore</div>
         <div className={`text-2xl font-black leading-none tracking-tight drop-shadow-sm ${ink}`}>PU in Miniature</div>
-        <div className={`mt-1 w-fit rounded px-2 py-0.5 text-[11px] font-medium shadow ${night ? 'bg-white/15 text-slate-100' : 'bg-white/80 text-slate-700'}`}>Illustrative 3D map – building heights, colours, lights, traffic and birds are not real</div>
+        <div className={`mt-1 w-fit rounded px-2 py-0.5 text-[11px] font-medium shadow ${night ? 'bg-white/15 text-slate-100' : 'bg-white/80 text-slate-700'}`}>Illustrative 3D map – building heights, colours, lights, traffic, students and birds are not real</div>
       </div>
 
       {panel ? (
@@ -75,6 +81,7 @@ export default function MiniApp() {
           <span className="mx-1 h-4 w-px bg-slate-300" />
           <Btn on={opt.traffic} k="traffic">Traffic</Btn>
           <Btn on={opt.birds} k="birds">Birds</Btn>
+          <Btn on={opt.students} k="students">Students</Btn>
           <Btn on={opt.tilt} k="tilt">Tilt-shift</Btn>
           <button onClick={() => mini.current?.home()} className="ml-auto rounded-full border border-slate-400 px-2.5 py-1 text-[11px] font-medium">⌂ Whole campus</button>
           <button onClick={() => setPanel(false)} className="text-[11px] text-slate-400" aria-label="Hide controls">▾</button>

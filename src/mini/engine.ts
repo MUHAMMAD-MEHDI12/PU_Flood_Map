@@ -6,7 +6,9 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
 import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TrafficSim, TYPES, type RoadEdge } from './traffic';
+import { Students } from './students';
 
 /**
  * PU in miniature: an orthographic, tilted 3D model of the campus built from open
@@ -27,7 +29,10 @@ export interface SceneData {
 
 const WALLS = ['#f3e6cf', '#e7a57c', '#b8c9d8', '#efd393', '#d6c6e3'];
 const ROOFS = ['#c96a43', '#b8553a', '#7d8fa3', '#d0874f', '#9b8bb3'];
-const GREENS = ['#5fa548', '#76bb57', '#4f9a3e', '#86c665'];
+const GREENS = ['#3f9b3a', '#55b04a', '#2f8a34', '#6cbf4f'];
+const PINES = ['#2c6e3a', '#356f2e', '#2a5f36'];
+/** half road width by OSM class, m (as the street lights use) */
+export const HALF = [8, 7, 6, 5, 4, 3, 2.3];
 
 
 export class Mini {
@@ -54,7 +59,8 @@ export class Mini {
   traffic: TrafficSim | null = null;
   trafficMesh: THREE.InstancedMesh | null = null;
   birdMesh: THREE.InstancedMesh | null = null;
-  options = { tilt: true, traffic: true, birds: true, lowPower: false };
+  options = { tilt: true, traffic: true, birds: true, students: true, lowPower: false };
+  students: Students | null = null;
   private raf = 0;
   private flocks: { x: number; y: number; r: number; phase: number; n: number; alt: number }[] = [];
   onFrame?: () => void;
@@ -132,7 +138,9 @@ export class Mini {
     this.buildWater();
     this.buildBuildings();
     this.buildTrees();
+    this.buildHedges();
     this.buildLamps();
+    this.students = new Students(this, lowPower ? 220 : 650);
     this.buildTraffic();
     this.buildBirds();
 
@@ -195,6 +203,14 @@ export class Mini {
     tex.magFilter = THREE.LinearFilter;
     const g = this.gridGeometry(2);
     const m = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
+    // lusher lawns: lift the saturation of the green parts of the ground
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
+          float green = smoothstep(0.0, 0.06, c.g - max(c.r, c.b));
+          vec3 lawn = vec3(0.20, 0.50, 0.13) * (0.85 + 0.9 * (l - 0.45));
+          diffuseColor.rgb = mix(c, clamp(lawn, 0.0, 1.0), green * 0.75); }`);
+    };
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
     this.scene.add(mesh);
@@ -339,11 +355,25 @@ export class Mini {
     this.scene.add(walls, roofs);
   }
 
-  /** instanced low-poly trees that sway in the wind */
+  /** instanced trees that sway in the wind: a brown trunk under a rounded crown of lumps,
+   *  and some pines (shapes and sizes are display only) */
   private buildTrees() {
     const trees = this.data.trees;
-    const crownGeo = new THREE.IcosahedronGeometry(1, 0); // 20 faces: low-poly look, light on the GPU
-    const trunkGeo = new THREE.CylinderGeometry(0.5, 0.7, 1, 6);
+    const lp = this.options.lowPower;
+    // rounded crown: a big middle lump and two smaller side lumps, with smooth normals
+    const lump = (r: number, detail: number, x: number, y: number, z: number) => {
+      const g = new THREE.IcosahedronGeometry(r, detail);
+      const pos = g.attributes.position, nrm = g.attributes.normal;
+      for (let k = 0; k < pos.count; k++) {
+        const v = new THREE.Vector3(pos.getX(k), pos.getY(k), pos.getZ(k)).normalize();
+        nrm.setXYZ(k, v.x, v.y, v.z);
+      }
+      g.translate(x, y, z);
+      return g;
+    };
+    const crownGeo = lp ? lump(1, 0, 0, 0, 0) : mergeGeometries([lump(1, 1, 0, 0.12, 0), lump(0.68, 0, 0.6, -0.22, 0.2), lump(0.62, 0, -0.45, -0.28, -0.42)])!;
+    const pineGeo = mergeGeometries([0, 1, 2].map((k) => { const g = new THREE.ConeGeometry(1 - k * 0.25, 0.9, 7); g.translate(0, -0.55 + k * 0.5, 0); return g.toNonIndexed(); }))!;
+    const trunkGeo = new THREE.CylinderGeometry(0.32, 0.5, 1, 6);
     trunkGeo.translate(0, 0.5, 0);
     const sway = (mat: THREE.Material, amp: number) => {
       mat.onBeforeCompile = (sh) => {
@@ -356,26 +386,97 @@ export class Mini {
           transformed.z += cos(time * 1.3 + ph * 1.3) * k * 0.6;`);
       };
     };
-    const crownMat = new THREE.MeshLambertMaterial({ flatShading: true });
+    const isPine = (i: number) => (i * 2654435761) % 100 < 12;
+    const nPine = trees.reduce((a, _, i) => a + (isPine(i) ? 1 : 0), 0);
+    const crownMat = new THREE.MeshLambertMaterial();
     sway(crownMat, 0.05);
-    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, trees.length);
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: '#7a5b3d' }), trees.length);
+    const pineMat = new THREE.MeshLambertMaterial({ flatShading: true });
+    sway(pineMat, 0.035);
+    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, trees.length - nPine);
+    const pines = new THREE.InstancedMesh(pineGeo, pineMat, Math.max(1, nPine));
+    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: '#6b4a2f' }), trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color();
+    let ci = 0, pi = 0;
     trees.forEach(([x, y, r, b, t, g], i) => {
       const h0 = this.H(x, y);
       const half = Math.max(1, (t - b) / 2);
       const rr = Math.min(7, r);
       q.setFromEuler(new THREE.Euler(0, (i * 1.37) % 6.28, 0));
-      m.compose(this.w(x, y, h0 + b + half), q, s.set(rr, half, rr));
-      crowns.setMatrixAt(i, m);
-      col.set(GREENS[g % 4]).offsetHSL(0, 0, ((i * 7919) % 13) / 200 - 0.03);
-      crowns.setColorAt(i, col);
-      m.compose(this.w(x, y, h0), q, s.set(rr * 0.12, b + half * 0.6, rr * 0.12));
+      if (isPine(i)) {
+        m.compose(this.w(x, y, h0 + b + half * 1.1), q, s.set(rr * 0.75, half * 1.5, rr * 0.75));
+        pines.setMatrixAt(pi, m);
+        pines.setColorAt(pi++, col.set(PINES[g % 3]));
+      } else {
+        // the crown sits a little higher, so the trunk shows under it
+        m.compose(this.w(x, y, h0 + b + half * 1.05), q, s.set(rr * 0.92, half * 0.95, rr * 0.92));
+        crowns.setMatrixAt(ci, m);
+        col.set(GREENS[g % 4]).offsetHSL(0, 0, ((i * 7919) % 13) / 220 - 0.03);
+        crowns.setColorAt(ci++, col);
+      }
+      m.compose(this.w(x, y, h0), q, s.set(rr * 0.14, b + half * 0.9, rr * 0.14));
       trunks.setMatrixAt(i, m);
     });
-    crowns.castShadow = true;
-    trunks.castShadow = true;
-    this.scene.add(crowns, trunks);
+    crowns.count = ci; pines.count = pi;
+    crowns.castShadow = pines.castShadow = trunks.castShadow = true;
+    this.scene.add(crowns, pines, trunks);
+  }
+
+  /** is a point on the campus? */
+  inside(x: number, y: number) {
+    const pu = this.data.pu;
+    let c = false;
+    for (let i = 0, j = pu.length - 2; i < pu.length; j = i, i += 2) {
+      const xi = pu[i], yi = pu[i + 1], xj = pu[j], yj = pu[j + 1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+
+  /** green hedges along both sides of the campus roads, with gaps at the junctions */
+  private buildHedges() {
+    const pos: number[] = [], nor: number[] = [];
+    const W = 0.9, Hh = 0.85, GAP = 7;
+    const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize();
+      for (const p of [a, b, c, a, c, d]) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); }
+    };
+    for (const e of this.data.roads) {
+      if (e.t || e.l !== 0 || e.c < 3) continue;
+      const p = e.p;
+      let total = 0;
+      for (let i = 0; i + 3 < p.length; i += 2) total += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+      if (total < GAP * 2 + 4) continue;
+      let along = 0;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3];
+        const L = Math.hypot(x1 - x0, y1 - y0);
+        if (L < 0.5) { along += L; continue; }
+        // trim the ends near junctions
+        const f0 = Math.max(0, (GAP - along) / L), f1 = Math.min(1, (total - GAP - along) / L);
+        along += L;
+        if (f1 <= f0) continue;
+        const ux = (x1 - x0) / L, uy = (y1 - y0) / L, nx = -uy, ny = ux;
+        for (const side of [1, -1]) {
+          const off = (HALF[e.c] + 0.9) * side;
+          const ax = x0 + (x1 - x0) * f0 + nx * off, ay = y0 + (y1 - y0) * f0 + ny * off;
+          const bx = x0 + (x1 - x0) * f1 + nx * off, by = y0 + (y1 - y0) * f1 + ny * off;
+          if (!this.inside(ax, ay) || !this.inside(bx, by)) continue;
+          const ha = this.H(ax, ay), hb = this.H(bx, by);
+          const hx = nx * W / 2, hy = ny * W / 2;
+          const A0 = this.w(ax - hx, ay - hy, ha), A1 = this.w(ax + hx, ay + hy, ha), B0 = this.w(bx - hx, by - hy, hb), B1 = this.w(bx + hx, by + hy, hb);
+          const A0t = this.w(ax - hx, ay - hy, ha + Hh), A1t = this.w(ax + hx, ay + hy, ha + Hh), B0t = this.w(bx - hx, by - hy, hb + Hh), B1t = this.w(bx + hx, by + hy, hb + Hh);
+          quad(A0t, B0t, B1t, A1t); // top
+          quad(A0, B0, B0t, A0t); // sides
+          quad(B1, A1, A1t, B1t);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#3f8f3a', side: THREE.DoubleSide }));
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
   }
 
   /** street lights along roads, lamps by the canal and in the lawns, flood lights at big buildings (positions illustrative) */
@@ -392,7 +493,6 @@ export class Mini {
     })();
     type Lamp = { x: number; y: number; z: number; h: number; c: string; r: number };
     const lamps: Lamp[] = [];
-    const HALF = [8, 7, 6, 5, 4, 3, 2.3];
     const WARM = '#d99a4e', WHITE = '#8ea4c6', SODIUM = '#d9893a';
     for (const e of this.data.roads) {
       if (e.t || e.c > 5) continue;
@@ -451,6 +551,7 @@ export class Mini {
       return c;
     };
     const L = lamps.filter((l) => inside(l.x, l.y));
+    void this.inside;
     this.lamps = L;
 
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), col = new THREE.Color();
@@ -635,6 +736,7 @@ export class Mini {
     this.applyNight(dt);
     this.drawTraffic();
     this.drawBirds(t);
+    this.students?.update(dt, this.options.students, this.night);
     // shadows: redraw only when the view has moved
     const camKey = `${this.camera.position.x.toFixed(1)},${this.camera.position.z.toFixed(1)},${this.camera.zoom.toFixed(3)},${this.controls.target.x.toFixed(1)}`;
     const settling = performance.now() - this.idleAt < 350; // damping still moving the view

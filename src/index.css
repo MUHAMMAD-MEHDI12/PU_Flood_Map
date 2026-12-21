@@ -16,3 +16,18 @@ html, body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
 }
 @keyframes lfsa-drift { from { background-position: 0% 0; } to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .lfsa-clouds { animation: none; } }
+
+/* PU miniature: fluffy clouds that drift slowly across the sky */
+.mini-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  filter: blur(2px);
+  box-shadow: 40px -18px 0 6px rgba(255, 255, 255, 0.9), -38px -10px 0 2px rgba(255, 255, 255, 0.85), 12px -30px 0 10px rgba(255, 255, 255, 0.88);
+  animation: mini-cloud-drift 120s linear infinite;
+}
+@keyframes mini-cloud-drift {
+  from { transform: translateX(-12vw); }
+  to { transform: translateX(14vw); }
+}
+@media (prefers-reduced-motion: reduce) { .mini-cloud { animation: none; } }
