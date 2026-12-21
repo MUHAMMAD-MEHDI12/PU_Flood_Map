@@ -14,14 +14,6 @@ export default function MiniApp() {
   const [loading, setLoading] = useState('Loading the campus…');
   const [night, setNight] = useState(false);
   const [opt, setOpt] = useState({ tilt: true, traffic: true, birds: true, students: true });
-  const [riding,setRiding]=useState(false);
-  const exitRide=useRef<(()=>void)|null>(null);
-  async function ride(){
-    const {startTour}=await import("./cycle");
-    const m=mini.current; if(!m || exitRide.current)return;
-    exitRide.current=startTour(m,()=>{exitRide.current=null;setRiding(false)});
-    setRiding(true);
-  }
   const [panel, setPanel] = useState(true);
 
   useEffect(() => {
@@ -40,7 +32,7 @@ export default function MiniApp() {
       (window as unknown as { __mini?: Mini }).__mini = mini.current;
       setLoading('');
     })().catch((e) => setLoading(`Could not load the 3D model (${(e as Error).message ?? e}).`));
-    return () => { dead = true; exitRide.current?.(); mini.current?.dispose(); mini.current = null; };
+    return () => { dead = true; mini.current?.dispose(); mini.current = null; };
   }, []);
 
   useEffect(() => {
@@ -74,14 +66,12 @@ export default function MiniApp() {
       <div ref={el} className="absolute inset-0" />
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
-      {!riding && <>
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
         <div className={`text-[11px] font-semibold uppercase tracking-wider drop-shadow-sm ${night ? 'text-slate-300' : 'text-slate-600'}`}>University of the Punjab, Lahore</div>
         <div className={`text-2xl font-black leading-none tracking-tight drop-shadow-sm ${ink}`}>PU in Miniature</div>
         <div className={`mt-1 w-fit rounded px-2 py-0.5 text-[11px] font-medium shadow ${night ? 'bg-white/15 text-slate-100' : 'bg-white/80 text-slate-700'}`}>Illustrative 3D map – building heights, colours, lights, traffic, students and birds are not real</div>
       </div>
 
-      {!loading && <button onClick={ride} style={{position:"absolute",top:93,left:12,background:"#064b42",color:"white",borderRadius:28,padding:"10px 18px",fontSize:14,fontWeight:700,boxShadow:"0 4px 14px #162e3440"}}>🚲  PU Cycle Tour</button>}
       {panel ? (
         <div className="absolute bottom-3 left-3 right-3 mx-auto flex max-w-2xl flex-wrap items-center gap-1.5 rounded-2xl bg-white/85 px-3 py-2 shadow-xl backdrop-blur">
           <div className="flex overflow-hidden rounded-full border border-slate-300 text-[12px]">
@@ -104,8 +94,6 @@ export default function MiniApp() {
       <div className={`pointer-events-none absolute right-3 top-3 hidden max-w-[240px] sm:block text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
         Ground: GEM-15, ESA WorldCover. Buildings: Overture Maps (heights assumed). Roads, canal: © OpenStreetMap. Drag to move, scroll to zoom, right-drag to turn.
       </div>
-    </>}
     </div>
   );
 }
-
