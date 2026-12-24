@@ -20,10 +20,6 @@ html, body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
 /* PU miniature: fluffy clouds that drift slowly across the sky */
 .mini-cloud {
   position: absolute;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  filter: blur(2px);
-  box-shadow: 40px -18px 0 6px rgba(255, 255, 255, 0.9), -38px -10px 0 2px rgba(255, 255, 255, 0.85), 12px -30px 0 10px rgba(255, 255, 255, 0.88);
   animation: mini-cloud-drift 120s linear infinite;
 }
 @keyframes mini-cloud-drift {
@@ -31,3 +27,23 @@ html, body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
   to { transform: translateX(14vw); }
 }
 @media (prefers-reduced-motion: reduce) { .mini-cloud { animation: none; } }
+
+
+/* Soft edges and uneven wisps above the aerial model. */
+.mini-cloud{
+  background:radial-gradient(ellipse at 44% 47%,#fffc 12%,#f4faff6e 53%,transparent 72%);
+  border-radius:50%;
+  box-shadow:none;
+  filter:blur(7px);
+  transform-origin:center;
+}
+.mini-cloud::before,.mini-cloud::after{
+  content:"";position:absolute;inset:-48% -57%;
+  background:radial-gradient(ellipse 21% 31% at 39% 38%,#ffffffe3,transparent 88%),
+    radial-gradient(ellipse 17% 31% at 58% 37%,#ffffffc7,transparent 85%),
+    radial-gradient(ellipse 39% 22% at 54% 58%,#f7fbffcf,transparent 86%),
+    radial-gradient(ellipse 16% 14% at 79% 60%,#f9faffb0,transparent 85%),
+    radial-gradient(ellipse 19% 14% at 20% 63%,#fff9,transparent 88%);
+}
+.mini-cloud::after{transform:rotate(5deg) scale(-.85,.62) translate(-8%,-15%);opacity:.7}
+.mini-cloud:nth-child(even){opacity:.72;scale:-.8 .81}

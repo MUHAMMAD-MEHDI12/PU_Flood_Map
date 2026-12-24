@@ -25,3 +25,28 @@ npm run dev
 This repository first held a rain-flood model of PU (4 m local-inertial model and a flood dashboard).
 The site now shows the map only. The model code is still here (`scripts/run.ts`, `scripts/prepare_inputs.py`,
 `src/sim/`, `model/`), and the dashboard is in the git history (commit 0cdd042) if it is needed again.
+
+
+## Campus walk
+
+The opening aerial map is unchanged in scope. Select **Campus walk** for an
+interactive ground-level interpretation. Use WASD or the arrows, Shift to run
+or boost, B to switch between walking and a scooter, V to change camera,
+R to change the weather, P to pause and Esc to return to the map. Drag to
+look, use the wheel to adjust distance, or double-click a ground point for a
+short walk. Select the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The four
+destination buttons move you to a starting point. Walk through the open
+centre of the canteen and office frontage. The music button toggles the
+original instrumental loop generated with OpenAI Sound.
+
+The walk uses the existing OSM network and canal, Overture footprints and
+campus vegetation in a flat, metre-based scene. The entrance is an approximate
+placement on the western approach using the [PU guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf)
+and the supplied Gate 1 photograph. The canteen, office, gardens, seating,
+street furniture and indoor layouts are imaginative additions near the gate.
+Other buildings are exterior models. People, traffic, weather and travel
+times are simulations. This view is for exploration, not wayfinding.
+
+Walk modules load on demand. The aerial renderer waits while this mode is
+open. Nearby geometry is batched, with a shorter view distance and no live
+shadow maps on low-power devices. Lightning is suppressed for reduced motion.

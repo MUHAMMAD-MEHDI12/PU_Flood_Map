@@ -937,9 +937,11 @@ export class Mini {
     this.sun.position.set(t.x - 600, 900, t.z + 500);
   }
 
+  walking = false;
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     this.clock.update();
+    if (this.walking) return;
     const dt = Math.min(0.1, this.clock.getDelta());
     const t = this.clock.getElapsed();
     this.timeUniform.value = t;
@@ -1043,4 +1045,5 @@ export class Mini {
 }
 
 export { TYPES };
+
 
