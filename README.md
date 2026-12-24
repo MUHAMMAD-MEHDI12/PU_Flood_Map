@@ -34,18 +34,34 @@ interactive ground-level interpretation. Use WASD or the arrows, Shift to run
 or boost, B to switch between walking and a scooter, V to change camera,
 R to change the weather, P to pause and Esc to return to the map. Drag to
 look, use the wheel to adjust distance, or double-click a ground point for a
-short walk. Select the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The four
-destination buttons move you to a starting point. Walk through the open
-centre of the canteen and office frontage. The music button toggles the
-original instrumental loop generated with OpenAI Sound.
+short walk. Select the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The café and administration
+interiors are illustrative fit-outs within the mapped footprints. Their doors
+and furniture are approximations. Other buildings are exterior models.
+The music button toggles the instrumental loop generated with OpenAI Sound.
 
-The walk uses the existing OSM network and canal, Overture footprints and
-campus vegetation in a flat, metre-based scene. The entrance is an approximate
-placement on the western approach using the [PU guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf)
-and the supplied Gate 1 photograph. The canteen, office, gardens, seating,
-street furniture and indoor layouts are imaginative additions near the gate.
-Other buildings are exterior models. People, traffic, weather and travel
-times are simulations. This view is for exploration, not wayfinding.
+## Department finder
+
+Use **Find department** on the whole map or **Find dept.** while walking.
+The directory covers 13 academic and campus destinations. Pick a result to
+highlight its building. **Gate 1 route** displays a suggested approach.
+**Walk here** places the player near the building. Select the circular
+minimap to travel elsewhere.
+
+Source points in `src/mini/destinations.ts` are linked individually. These
+include OpenStreetMap via Mapcarta, the Rentech academic listings and
+WorldPlaces. The entrance is an approximate placement on the western
+approach based on the [PU guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf)
+and the supplied Gate 1 photograph. The walk uses a flat metre grid and the
+same Overture footprint rings as the aerial model. The two café records
+overlap in the source data and share one entrance. Names refer to a mapped
+location or wing and can span part of a shared building.
+
+Suggested approaches were generated on a one-metre cost grid using the
+scene's roads, building polygons, tree positions, water and boundary.
+They favour roads. Some connections cross open ground. The routes end near
+the buildings, with lengths rounded to 10 m. They have not been field checked.
+Check signs on campus for access restrictions and entrances. Revalidate the
+footprint indices and routes whenever scene.json changes.
 
 Walk modules load on demand. The aerial renderer waits while this mode is
 open. Nearby geometry is batched, with a shorter view distance and no live

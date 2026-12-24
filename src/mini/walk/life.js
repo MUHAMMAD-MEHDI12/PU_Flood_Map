@@ -34,17 +34,17 @@ export function life(scene, data, world, low) {
       p.place(x, z, yaw, 0.061);
       student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !inside(x, z));
     }
+    if (x < -112 && x > -487 && z < -145 && z > -360) world.places.draw(p, t);
     if (Math.abs(x) < 114 && z < 99 && z > -211) {
-      world.places.draw(p, t);
       for (const o of crowd) {
         const run = o.run && rain,
           play = o.play && rain;
-        const shelter = o.id % 12 === 1 ? -49 : -91;
+        const shelter = o.id % 12 === 1 ? -36 : -78;
         let dx = 0,
           dz = o.dir * o.v,
           mode = 'walk';
         if (run) {
-          const tx = Math.abs(o.z - shelter) < 1 ? -17.1 - Math.floor(o.id / 12) * 0.64 : -5.54,
+          const tx = Math.abs(o.z - shelter) < 1 ? -10 - Math.floor(o.id / 12) * 0.64 : -5.54,
             tz = shelter;
           const d = Math.hypot(tx - o.x, tz - o.z);
           dx = (tx - o.x) * Math.min(4.42 / Math.max(d, 0.01), 5);
@@ -64,7 +64,7 @@ export function life(scene, data, world, low) {
         o.phase += dt * (play ? 5 : Math.min(13, speed * 5.84));
         if (tooClose(o.x, o.z) || Math.hypot(o.x - x, o.z - z) > (low ? 40 : 68)) continue;
         p.place(o.x, o.z, play ? t * 1.38 : Math.atan2(-dx, -dz), 0.055, 0.89 + (o.id % 5) * 0.029);
-        student(p, o.id, o.phase, Math.min(1, speed * 0.712), mode, rain && !run);
+        student(p, o.id, o.phase, Math.min(1, speed * 0.712), mode, rain && (!run || speed < 0.2));
       }
       for (const a of arrivals) {
         const distance = a.s * (z - a.z),

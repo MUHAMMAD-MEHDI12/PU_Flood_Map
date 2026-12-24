@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
-import { texture, landmarks } from './places';
+import { texture, landmarks, rooms, relative, inside } from './places';
 
 // Rotate the existing metre grid into a Gate 1 frame. The road toward campus runs down -Z.
 export const bearing = Math.PI - Math.atan2(76.5, 99.3);
@@ -47,11 +47,17 @@ export function campus(scene, data, lp) {
     m.position.y = 0.016;
     scene.add(m);
   }
-  const buildings = data.buildings.map(({ r, h, c }) => {
+  const buildings = data.buildings.map(({ r, h, c }, id) => {
     const ring = project(r),
       x = ring.map((a) => a[0]),
       z = ring.map((a) => a[1]);
-    return { ring, h, c, bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)] };
+    return {
+      ring,
+      h,
+      c,
+      room: rooms.find((r) => r.ids.includes(id)),
+      bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
+    };
   });
   const roads = [];
   for (const e of data.roads) {
@@ -78,10 +84,16 @@ export function campus(scene, data, lp) {
   }
   const trees = data.trees
     .map(([x, y, r], i) => [...local(x, y), Math.min(r, 5), i])
-    .filter(([x, z]) => Math.abs(x) > 36 || z > 15 || z < -119)
-    .concat(
-      places.trees.filter(([x, z]) => !(x < 0 && z < -28 && z > -108) && !(x > 0 && z < -36 && z > -63)),
-    );
+    .filter(
+      ([x, z]) =>
+        !(Math.abs(x) < 9 && z > -119 && z < 15) &&
+        !inside(x, z) &&
+        !rooms.some((r) => {
+          const [u, v] = relative(r, x, z);
+          return Math.abs(u) < 14 && v > -10 && v < 21;
+        }),
+    )
+    .concat(places.trees);
   const packs = [];
   function batch(geo, n, shade = true) {
     const mesh = new Pieces(n, geo);
@@ -143,7 +155,7 @@ export function campus(scene, data, lp) {
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
-    for (const { ring, h, c } of blocks) {
+    for (const { ring, h, c, room } of blocks) {
       const roof = new T.Mesh(polygon(ring), roofMat);
       roof.position.y = h;
       roofs.add(roof);
@@ -153,6 +165,26 @@ export function campus(scene, data, lp) {
           l = Math.hypot(x - u, z - v);
         if (l < 0.05) continue;
         const m = at((x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z));
+        // Only interrupt the mapped facade at the two doorways.
+        if (room && i === room.wall) {
+          const [a] = relative(room, x, z),
+            [b] = relative(room, u, v);
+          const mid = (-a / (b - a)) * l;
+          const width = 3.2;
+          const left = mid - width / 2,
+            right = l - mid - width / 2;
+          cube.part(m, '#cf976c', 0, h / 2, -l / 2 + left / 2, 0.25, h, left);
+          cube.part(m, '#cf976c', 0, h / 2, l / 2 - right / 2, 0.25, h, right);
+          cube.part(m, '#cf976c', 0, (h + 4) / 2, mid - l / 2, 0.25, h - 4, width);
+          cube.part(m, '#fff0d2', 0, h, 0, 0.635, 0.277, l + 0.415);
+          for (let y = 2.3; y < h - 0.7; y += 3.76)
+            for (let k = 1.7; k < l - 0.9; k += 3.65) {
+              if (y < 5 && Math.abs(k - mid) < 2.7) continue;
+              cube.part(m, '#3b5564', 0, y, k - l / 2, 0.29, 1.76, 1.91);
+              cube.part(m, '#fff2db', 0, y + 1, k - l / 2, 0.78, 0.16, 2.46);
+            }
+          continue;
+        }
         cube.part(
           m,
           ['#e4c69d', '#c9815e', '#dfb391', '#cf976c', '#b27759'][c % 5],
@@ -195,7 +227,19 @@ export function campus(scene, data, lp) {
       if (Math.hypot(x - X, z - Z) > 108) continue;
       for (const s of [-1, 1]) {
         trunk.part(m, '#775036', s * 0.18 * r, h * 0.61, 0, 0.22, h * 0.52, 0.22, 0, 0, -s * 0.55);
-        leaf.part(m, color, s * 0.578 * r, h - 0.65, 0.09 * r, r * 0.72, r * 0.62, r * 0.75, 0, s * 0.6, 0.2);
+        leaf.part(
+          m,
+          color,
+          s * 0.578 * r,
+          h - 0.65,
+          0.09 * r,
+          r * 0.72,
+          r * 0.62,
+          r * 0.75,
+          0,
+          s * 0.6,
+          0.2,
+        );
         leaf.part(m, color, 0, h + 0.14, s * r * 0.58, r * 0.811, r * 0.777, r * 0.71);
         trunk.part(m, '#63422d', s * 0.351, 0.374, 0, 0.31, 1.122, 0.29, 0, 0, s * 0.67);
       }
@@ -231,12 +275,16 @@ export function campus(scene, data, lp) {
     )
       return true;
     if (
-      blocks.some(
-        ({ ring, bounds: [a, b, c, d] }) => x >= a && x <= c && z >= b && z <= d && contains(ring, x, z),
-      )
+      blocks.some(({ ring, room, bounds: [a, b, c, d] }) => {
+        if (x < a || x > c || z < b || z > d || !contains(ring, x, z)) return false;
+        if (!room) return true;
+        const [u, v] = relative(room, x, z);
+        return !((Math.abs(u) < 10.5 && v > -7.2 && v < 7.23) || (Math.abs(u) < 1.28 && v >= 7.1));
+      })
     )
       return true;
-    if (!cam && grove.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < (0.24 + 0.085 * r) ** 2)) return true;
+    if (!cam && grove.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < (0.24 + 0.085 * r) ** 2))
+      return true;
     return (
       water.some((r) => contains(r, x, z)) &&
       !paths.some((p) => {

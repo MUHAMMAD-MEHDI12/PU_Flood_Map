@@ -1,12 +1,26 @@
 import * as T from 'three';
 import { painter, student, scooter } from './models';
-export const rooms = [-49, -91];
-export const inside = (x, z) => x > -32 && x < -16 && rooms.some((k) => Math.abs(z - k) < 12);
+// Interior fit-outs sit within the existing Overture shells, in the Gate 1 frame.
+// u is measured across a room, v toward the public side of its facade.
+export const rooms = [
+  { name: 'Café', x: -398.7, z: -237.5, angle: Math.PI / 2, ids: [1317, 1341], wall: 4 },
+  { name: 'Administration Block', x: -205, z: -268, angle: 0, ids: [1313], wall: 16 },
+];
+export const roomAt = (x, z) =>
+  rooms.find((r) => {
+    const [u, v] = relative(r, x, z);
+    return Math.abs(u) < 10.55 && v > -7.25 && v < 8.55;
+  });
+export const inside = (x, z) => !!roomAt(x, z);
+export function relative(r, x, z) {
+  return r.angle ? [r.z - z, x - r.x] : [x - r.x, z - r.z];
+}
+function fit(r, u, v) {
+  return r.angle ? [r.x + v, r.z - u] : [r.x + u, r.z + v];
+}
 export const stops = [
   ['Gate 1', -2.88, 16.9, -0.046],
-  ['Canteen', -9, -49, Math.PI / 2],
-  ['Office', -9, -91, Math.PI / 2],
-  ['Study lawn', 8.7, -49, -Math.PI / 2],
+  ...rooms.map((r) => [r.name, ...fit(r, 0, 15), r.angle]),
 ];
 export function texture(w, h, draw) {
   const canvas = document.createElement('canvas');
@@ -153,10 +167,7 @@ export function landmarks(scene, obstacles) {
     g.textAlign = 'center';
     g.fillText('PU', 0, -155);
   });
-  // Paved forecourt, racks and garden seating
-  box('#ded3b6', -17, 0.008, -70, 23, 0.095, 73);
-  box('#e5d7b8', 16, 0.004, -50, 17, 0.09, 22);
-  box('#dfcaa8', 15, 0.008, -50, 18, 0.083, 3.6);
+  // Scooter parking along the entrance path.
   for (let i = 0; i < 4; i++) {
     const z = -13 - 1.35 * i;
     place(-7, z, -0.96, 0.07);
@@ -206,68 +217,65 @@ export function landmarks(scene, obstacles) {
       cap(id % 2 ? '#c56540' : teal, -0.65, 2.94, 0, 3.98, 0.861, 3.98);
     }
   };
-  for (const [i, z] of rooms.entries()) {
-    place(-24, z, Math.PI / 2);
+  for (const [i, r] of rooms.entries()) {
+    const { x, z, angle } = r;
+    const barrier = (u, v, w, d) => block(...fit(r, u, v), angle ? d : w, angle ? w : d);
+    place(x, z, angle);
     const wall = i ? '#b77558' : '#d9bd94';
-    box('#f4e4ca', 0, 0.016, 0, 24, 0.112, 16);
-    box(wall, 0, 2.73, -8, 24, 5.46, 0.23);
-    block(-32, z, 0.3, 24);
-    box('#f0d8ad', 0, 5.47, 0.65, 25, 0.339, 18.5);
-    box(teal, 0, 5.65, 9.82, 25, 0.52, 0.17);
-    for (let j = -11; j <= 11; j += 2) box(wood, j, 5.227, 0, 0.086, 0.182, 16);
+    box('#f4e4ca', 0, 0.016, 0, 21.4, 0.112, 14.7);
+    box(wall, 0, 2.73, -7.42, 21.5, 5.46, 0.23);
+    barrier(0, -7.42, 21.5, 0.25);
+    box('#f0d8ad', 0, 5.47, 0, 21.7, 0.339, 14.9);
+    for (let j = -10; j <= 10; j += 2) box(wood, j, 5.227, 0, 0.086, 0.182, 14.72);
     for (const s of [-1, 1]) {
-      box(wall, 12 * s, 2.74, 0, 0.24, 5.46, 16);
-      block(-24, z + s * 12, 16, 0.24);
-      block(-16, z + s * 6.88, 0.24, 10.24);
-      box(wall, s * 7, 0.436, 8, 10, 0.82, 0.31);
-      for (let k = 2; k <= 12; k += 2) box(dark, s * k, 2.75, 8, 0.102, 5.5, 0.15);
-      const win = new T.Mesh(
-        new T.BoxGeometry(0.04, 3.39, 9.94),
-        new T.MeshPhongMaterial({ color: '#a4dbf1', transparent: true, opacity: 0.22, depthWrite: false }),
-      );
-      win.position.set(-16, 2.5, z + 7 * s);
-      scene.add(win);
+      box(wall, 10.72 * s, 2.74, 0, 0.24, 5.46, 14.84);
+      barrier(10.72 * s, 0, 0.3, 14.84);
+      barrier(6.15 * s, 7.39, 9.14, 0.26);
+      box(wall, 6.15 * s, 2.74, 7.39, 9.14, 5.46, 0.21);
       for (let k = -8; k <= 8; k += 4) box('#ffffed', k, 5.224, 3 * s, 1.44, 0.145, 0.663);
+      box(teal, s * 1.65, 2.07, 7.94, 0.22, 4.14, 1.54);
     }
-    box(cream, 0, 4.752, 8, 24, 1.11, 0.36);
-    sign(-15.79, 4.748, z, 11, 0.99, Math.PI / 2, i ? 'CAMPUS OFFICE' : 'PU  •  CANTEEN', cream, navy);
+    box(cream, 0, 4.59, 8.62, 13, 1.27, 0.29);
+    const [frontX, frontZ] = fit(r, 0, 8.78);
+    sign(frontX, 4.59, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'CAMPUS CAFÉ', cream, navy);
     box(teal, 0, 0.604, -5.51, 17, 1.1, 1.42);
     box(cream, 0, 1.16, -5.51, 17.27, 0.114, 1.52);
     // Timber panels and shelves along the service desk.
     for (let k = -8; k <= 8; k += 0.4) box(i ? '#ae7850' : '#d29454', k, 0.61, -4.782, 0.29, 1, 0.052);
     for (const s of [-1, 1]) {
-      box(wood, 11.82 * s, 1.17, -0.5, 0.22, 2.35, 12);
+      box(wood, 10.51 * s, 1.17, -0.5, 0.22, 2.35, 12);
       for (let k = -5; k <= 5; k += 2) {
-        box(cream, 11.67 * s, 3.45, k, 0.12, 1.46, 1.41);
-        box(k % 3 ? '#467b77' : '#d69f54', 11.56 * s, 3.45, k, 0.115, 1.24, 1.17);
+        box(cream, 10.36 * s, 3.45, k, 0.12, 1.46, 1.41);
+        box(k % 3 ? '#467b77' : '#d69f54', 10.25 * s, 3.45, k, 0.115, 1.24, 1.17);
       }
       for (let k = 0; k < 3; k++) {
-        box(wood, 7.41 * s, 1.95 + k * 0.8, -7.61, 3.99, 0.108, 0.71);
+        box(wood, 7.41 * s, 1.95 + k * 0.8, -7.07, 3.99, 0.108, 0.71);
         for (let j = 0; j < 12; j++)
           box(
             ['#eeb658', '#44756e', '#e48159', '#dfded1'][(j + k) % 4],
             7.41 * s + j * 0.273 - 1.5,
             2.27 + k * 0.8,
-            -7.61,
+            -7.07,
             0.228,
             0.52,
             0.41,
           );
       }
     }
-    for (let k = -11; k < 12; k += 1.5) box('#dac9ac', k, 0.074, 0, 0.014, 0.003, 16);
-    for (let k = -7; k < 8; k += 1.5) box('#dac9ac', 0, 0.074, k, 24, 0.003, 0.014);
+    for (let k = -10; k < 11; k += 1.5) box('#dac9ac', k, 0.074, 0, 0.014, 0.003, 14.7);
+    for (let k = -7; k < 8; k += 1.5) box('#dac9ac', 0, 0.074, k, 21.3, 0.003, 0.014);
     const light = new T.PointLight('#ffdbaf', 39, 17, 1.57);
-    light.position.set(-24, 4.2, z);
+    light.position.set(x, 4.2, z);
     scene.add(light);
-    block(-29.51, z, 1.65, 17);
+    barrier(0, -5.51, 17, 1.65);
+    const [sx, sz] = fit(r, 0, -7.27);
     sign(
-      -31.84,
+      sx,
       3.42,
-      z,
+      sz,
       9,
       1.26,
-      Math.PI / 2,
+      angle,
       i ? 'STUDENT SERVICES' : 'CHAI     •     SAMOSAS     •     LASSI',
       teal,
     );
@@ -281,41 +289,23 @@ export function landmarks(scene, obstacles) {
           ball(k < 0 ? '#df7733' : '#79a843', k + a * 0.14, 1.348, -5.51, 0.17, 0.19, 0.18);
       }
     }
-    for (const n of [-6, 5]) people.push({ x: -30.88, z: z + n, id: Math.abs(n) + i, mode: 'staff' });
+    for (const n of [-6, 5]) {
+      const [a, b] = fit(r, n, -6.68);
+      people.push({ x: a, z: b, id: Math.abs(n) + i, mode: 'staff', yaw: angle + Math.PI });
+    }
     for (const n of [-9, 9]) {
       ball('#538438', n, 1.36, 6, 1.45, 1.7, 1.45);
       rod(wood, n, 0.465, 6, 0.88, 0.9, 0.88);
     }
     for (const n of [-8, -4, 4, 8])
-      for (const x of [-25, -20])
-        table(x, z + n, i ? 'type' : x === -25 ? 'eat' : 'read', false, Math.abs(n + x) + i);
-  }
-  for (const [j, x] of [-11, 15, 21].entries())
-    for (const [k, z] of [-43, -55].entries()) table(x, z, ['eat', 'read', 'type'][j], true, 5 + j * 3 + k);
-  place(0, 0);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      const z = -14 - i * 13,
-        x = 28 * s;
-      if (s < 0 && i > 0) continue;
-      soft('#c9b48a', x, 0.24, z, 2.55, 0.44, 9.1);
-      for (let j = 0; j < 10; j++) {
-        ball(j % 2 ? '#698e39' : '#597932', x, 0.65, z + j * 0.83 - 3.7, 2.38, 1.02, 1.66);
-        for (let k = 0; k < 4; k++)
-          ball(
-            ['#ee8447', '#ffca2e', '#df5040', '#f2de9b'][(i + j + k) % 4],
-            x + 0.47 * k - 0.72,
-            1.065 + 0.13 * Math.sin(k),
-            z + j * 0.83 - 3.7 + 0.27 * Math.cos(k),
-            0.305,
-            0.27,
-            0.295,
-          );
+      for (const v of [-1, 3.6]) {
+        table(...fit(r, n, v), i ? 'type' : v === -1 ? 'eat' : 'read', false, Math.abs(n + 18) + i);
       }
-      trees.push([x + s * 5, z, 3.47 + i * 0.21, i + 3]);
-    }
   }
-  for (let j = 0; j < 21; j++) trees.push([40 + (j % 3) * 5, -12 - j * 4, 3.5 + (j % 4) * 0.45, j]);
+  for (const [j, z] of [-244, -230].entries())
+    for (let k = 0; k < 2; k++)
+      table(-386 + 4.6 * k, z, ['eat', 'read', 'type'][j + k], true, 5 + j * 3 + k);
+  place(0, 0);
   for (let j = 0; j < 8; j++) {
     const z = -9 - j * 13.35;
     if (j === 3 || j === 6) continue;
@@ -335,8 +325,8 @@ export function landmarks(scene, obstacles) {
     trees,
     racks,
     draw(q, t) {
-      for (const { x, z, id, mode } of people) {
-        q.place(x, z, mode === 'staff' ? -Math.PI / 2 : 0, 0.061);
+      for (const { x, z, id, mode, yaw = 0 } of people) {
+        q.place(x, z, yaw, 0.061);
         student(q, id, 2.12 * t + id, 0, mode);
       }
     },

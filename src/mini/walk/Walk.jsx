@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { asset } from '../asset';
 import { run } from './run';
+import { Finder } from '../Finder';
 import { stops } from './places';
 import './walk.css';
 const icons = {
@@ -35,7 +36,7 @@ function Icon({ name }) {
     </svg>
   );
 }
-export default function Walk({ mini, leave, audio }) {
+export default function Walk({ mini, leave, audio, start }) {
   const canvas = useRef(),
     map = useRef(),
     api = useRef(),
@@ -45,7 +46,12 @@ export default function Walk({ mini, leave, audio }) {
     [error, fail] = useState(false),
     [point, show] = useState(null),
     [outside, warn] = useState(false);
-  const { ride, rain, paused, room, area, view } = state;
+  const [search, setSearch] = useState(false);
+  const { ride, rain, paused, room, area, view, target } = state;
+  function closeSearch() {
+    setSearch(false);
+    api.current?.closeMap();
+  }
   function toggle() {
     if (!audio.paused) audio.pause();
     else audio.play().catch(() => sound(false));
@@ -54,6 +60,7 @@ export default function Walk({ mini, leave, audio }) {
     let id = requestAnimationFrame(() => {
       try {
         api.current = run(mini, canvas.current, map.current, set, leave);
+        if (start) api.current.visit(start);
       } catch (e) {
         console.error(e);
         fail(true);
@@ -163,11 +170,40 @@ export default function Walk({ mini, leave, audio }) {
             onClick={() => api.current?.jump(i)}
             aria-current={area.toLowerCase().includes(name.toLowerCase()) ? 'location' : undefined}
           >
-            <Icon name={['gate', 'cup', 'office', 'lawn'][i]} />
-            {name}
+            <Icon name={['gate', 'cup', 'office'][i]} />
+            {i === 2 ? 'Admin' : name}
           </button>
         ))}
+        <button
+          onClick={() => {
+            api.current?.locate();
+            setSearch(true);
+          }}
+        >
+          <Icon name="pin" />
+          Find dept.
+        </button>
       </div>
+      {search && (
+        <Finder
+          onClose={closeSearch}
+          onPick={(d) => {
+            closeSearch();
+            api.current.visit(d);
+          }}
+        />
+      )}
+      {target && (
+        <div className="walk-guide">
+          <strong>{target}</strong>
+          <button onClick={() => api.current.follow()}>
+            {state.fromGate ? 'Go to building' : 'Gate 1 route'}
+          </button>
+          <button aria-label="Clear route" onClick={() => api.current.end()}>
+            ×
+          </button>
+        </div>
+      )}
       <div className="walk-controls">
         {!room && (
           <button onClick={() => act('KeyB')} aria-pressed={ride}>
@@ -192,7 +228,7 @@ export default function Walk({ mini, leave, audio }) {
         <i ref={joy} />
       </div>
       <small className="walk-credit">
-        Illustrative campus life &amp; interiors · Overture Maps · © OpenStreetMap
+        Approximate routes &amp; illustrative interiors · Overture Maps · © OpenStreetMap
       </small>
       {point && (
         <div className="walk-pause" role="dialog" aria-label="Choose a location">
@@ -203,7 +239,9 @@ export default function Walk({ mini, leave, audio }) {
                 ×
               </button>
             </div>
-            <p>{outside ? 'Choose a spot inside the campus.' : 'Select a spot on the map to start there.'}</p>
+            <p>
+              {outside ? 'Choose a spot inside the campus.' : 'Select a spot on the map to start there.'}
+            </p>
             <div className="walk-sheet" onClick={travel}>
               <img
                 alt="Entire PU campus, north at the top"

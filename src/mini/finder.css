@@ -1,0 +1,244 @@
+dialog.pu-finder {
+  margin: auto;
+  border: 0;
+  color: #113c3c;
+  background: #fffdf6;
+  border-radius: 23px;
+  width: min(440px, 94vw);
+  padding: 0;
+  max-height: 92dvh;
+  box-shadow: 0 20px 100px #0e262d4d;
+  text-align: left;
+  font:
+    500 14px/1.4 system-ui,
+    sans-serif;
+  touch-action: pan-y;
+}
+dialog.pu-finder::backdrop {
+  background: #09252e75;
+  backdrop-filter: blur(4px);
+}
+.pu-finder section {
+  padding: 22px;
+}
+.pu-finder header,
+.pu-finder .pu-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pu-finder small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  color: #557370;
+}
+.pu-finder h2 {
+  font:
+    700 25px/1.35 Georgia,
+    serif;
+}
+.pu-finder input {
+  width: 100%;
+  padding: 11px 15px;
+  margin: 18px 0 12px;
+  border: 1px solid #8abbb5;
+  border-radius: 12px;
+  background: white;
+  font-size: 16px;
+  outline-color: #076c60;
+  user-select: text;
+}
+.pu-finder footer,
+.pu-finder p {
+  color: #526862;
+  font-size: 12px;
+}
+.pu-finder .pu-results {
+  margin: 10px 0 13px;
+  max-height: 43dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.pu-finder header button,
+.pu-finder .pu-results button {
+  background: none;
+  box-shadow: none;
+  border: none;
+  transform: none;
+  color: #153f40;
+}
+.pu-finder header button {
+  font: 22px system-ui;
+  background: #e5f0e7;
+  border-radius: 99px;
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+}
+.pu-finder .pu-results button {
+  width: 100%;
+  border-radius: 0;
+  text-align: left;
+  border-top: 1px solid #d6e3df;
+  font: 600 14px system-ui;
+  padding: 13px 5px;
+}
+.pu-finder .pu-results button:hover,
+.pu-finder .pu-results button:focus-visible {
+  background: #e3f1e6;
+  outline: 0;
+}
+.pu-finder .pu-results button span:last-child {
+  white-space: nowrap;
+  color: #51716e;
+  font: 500 12px system-ui;
+}
+.pu-map-actions {
+  position: absolute;
+  top: 108px;
+  left: 14px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pu-map-actions button,
+.pu-detail button {
+  border-radius: 30px;
+  background: #093e42;
+  color: #fff;
+  padding: 10px 16px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 3px 14px #0a31402e;
+}
+.pu-map-actions button:hover,
+.pu-detail button:hover {
+  background: #146a63;
+}
+.pu-map-actions button:last-child {
+  background: #fffcf3;
+  color: #163f42;
+}
+.pu-detail {
+  position: absolute;
+  top: 164px;
+  left: 14px;
+  width: 275px;
+  max-width: 93vw;
+  color: #153f40;
+  border-radius: 17px;
+  background: #fffcf3f5;
+  padding: 12px 15px;
+  box-shadow: 0 6px 24px #0a31402e;
+  font-size: 12px;
+}
+.pu-detail strong {
+  font-size: 16px;
+  display: block;
+  padding-right: 18px;
+}
+.pu-detail > button {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  padding: 3px 9px;
+  color: #113e40;
+  background: none;
+  font-size: 17px;
+  box-shadow: none;
+}
+.pu-detail div {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pu-detail div button {
+  font-size: 12px;
+  padding: 7px 12px;
+}
+.pu-detail a {
+  text-decoration: underline;
+}
+.pu-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin-top: -3px;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 16px;
+  background: #a43129;
+  color: #fff;
+  border: 2px solid white;
+  box-shadow: 0 3px 10px #00182766;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pu-pin:after {
+  position: absolute;
+  content: '';
+  bottom: -10px;
+  left: calc(50% - 7px);
+  border: 7px solid transparent;
+  border-top: 9px solid #a43129;
+  border-bottom: 0;
+}
+@media (min-width: 1250px) {
+  .pu-map-actions {
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .pu-detail {
+    top: 104px;
+  }
+}
+@media (max-width: 670px) {
+  .pu-map-actions {
+    top: 106px;
+    left: 10px;
+  }
+  .pu-map-actions button {
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .pu-detail {
+    top: 151px;
+    left: 10px;
+    width: min(355px, 94vw);
+    padding: 8px 10px;
+  }
+  .pu-detail strong {
+    font-size: 13px;
+  }
+  .pu-detail div {
+    margin-top: 4px;
+  }
+  .pu-pin {
+    white-space: normal;
+    max-width: 170px;
+    text-align: center;
+  }
+}
+@media (max-height: 540px) {
+  .pu-detail {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+  }
+  .pu-map-actions {
+    top: 85px;
+  }
+  .pu-detail + div {
+    display: none;
+  }
+}
