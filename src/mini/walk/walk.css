@@ -383,3 +383,47 @@
   border: 3px solid white;
   position: absolute;
 }
+
+.walk .walk-zoom {
+  right: 3%;
+  top: 47%;
+  transform: translateY(-50%);
+  display: grid;
+  overflow: hidden;
+  background: var(--glass);
+  border: 1px solid #ffffff40;
+  border-radius: 22px;
+  box-shadow: 0 4px 15px #0a233327;
+}
+.walk .walk-zoom button {
+  width: 43px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.walk .walk-zoom button + button { border-top: 1px solid #ffffff35; }
+.walk .walk-zoom button:last-child { color: #ffda93; }
+.walk .walk-zoom button:hover { background: #ffffff20; transform: none; }
+.walk .walk-zoom button:disabled { opacity: .42; }
+.walk .walk-zoom button:focus-visible { outline-offset: -3px; }
+.walk-position {
+  display: none;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px #19293299);
+}
+.walk-high { background: transparent; }
+.walk-high .pu-world { opacity: 0; }
+.walk-high .walk-position { display: block; }
+.walk-high .walk-radar, .walk-high .walk-dock, .walk-high .walk-controls div { display: none; }
+.walk-high .walk-controls, .walk-high .walk-stick { bottom: 18px; }
+.walk-high .walk-controls button { margin: 0; }
+@media (max-width: 680px), (max-height: 510px) {
+  .walk .walk-zoom button { min-height: 36px; width: 37px; }
+}
+@media (max-height: 410px) {
+  .walk .walk-zoom { top: 49%; }
+}

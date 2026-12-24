@@ -84,6 +84,7 @@ export default function MiniApp() {
       <div ref={el} className="absolute inset-0" />
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
+      {!walk && <>
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
         <div className={`text-[11px] font-semibold uppercase tracking-wider drop-shadow-sm ${night ? 'text-slate-300' : 'text-slate-600'}`}>University of the Punjab, Lahore</div>
         <div className={`text-2xl font-black leading-none tracking-tight drop-shadow-sm ${ink}`}>PU in Miniature</div>
@@ -116,6 +117,7 @@ export default function MiniApp() {
       <div className={`pointer-events-none absolute right-3 top-3 hidden max-w-[240px] lg:block text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
         Ground: GEM-15, ESA WorldCover. Buildings: Overture Maps (heights assumed). Roads, canal and signs © OpenStreetMap contributors. Drag to move, scroll to zoom, right-drag to turn.
       </div>
+      </>}
       </div>
       {walk && mini.current && <Suspense fallback={<button onClick={leave} className="absolute inset-0 bg-slate-900/75 text-white">Opening campus walk… · Cancel</button>}>
         <Walk mini={mini.current} leave={leave} audio={walk} />

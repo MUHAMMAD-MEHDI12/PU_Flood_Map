@@ -4,6 +4,10 @@ import { run } from './run';
 import { stops } from './places';
 import './walk.css';
 const icons = {
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  fit: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',
+  centre: 'M12 2v4m0 12v4M2 12h4m12 0h4M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0M11 12h2',
   music: 'M9 18V6l12-3v12M9 18a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
   rain: 'M6 15a4.5 4.5 0 0 1 .2-9 6 6 0 0 1 11.4 1A4 4 0 1 1 18 15M9 13l-2 5m6-3-2 6m6-8-2 5',
   eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -37,6 +41,7 @@ function Icon({ name }) {
 export default function Walk({ mini, leave, audio }) {
   const canvas = useRef(),
     map = useRef(),
+    marker = useRef(),
     api = useRef(),
     joy = useRef();
   const [state, set] = useState({ area: 'Gate 1' }),
@@ -52,7 +57,7 @@ export default function Walk({ mini, leave, audio }) {
   useEffect(() => {
     let id = requestAnimationFrame(() => {
       try {
-        api.current = run(mini, canvas.current, map.current, set, leave);
+        api.current = run(mini, canvas.current, map.current, marker.current, set, leave);
       } catch (e) {
         console.error(e);
         fail(true);
@@ -107,13 +112,30 @@ export default function Walk({ mini, leave, audio }) {
     api.current?.stick(x / m, y / m);
   }
   return (
-    <main className="walk">
+    <main className={state.high ? 'walk walk-high' : 'walk'}>
       <canvas
         tabIndex={0}
         className="pu-world"
         ref={canvas}
         aria-label="Explore the University of the Punjab"
       />
+      <div className="walk-position" ref={marker} aria-label="Your position">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2L29 28 16 23 3 28Z" fill="#b32947" stroke="white" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <div className="walk-zoom" role="group" aria-label="Camera zoom">
+        <button aria-label="Zoom in" title="Zoom in (+)" disabled={state.closest} onClick={() => api.current?.zoomBy(-1)}>
+          <Icon name="plus" />
+        </button>
+        <button aria-label="Zoom out" title="Zoom out (−)" disabled={state.full} onClick={() => api.current?.zoomBy(1)}>
+          <Icon name="minus" />
+        </button>
+        <button aria-label={state.full ? 'Return to player' : 'Show whole campus'}
+          title={state.full ? 'Return to player (0)' : 'Show whole campus (0)'} onClick={() => act('Digit0')}>
+          <Icon name={state.full ? 'centre' : 'fit'} />
+        </button>
+      </div>
       <div className="walk-brand">
         <strong>PU in Miniature</strong>
         <small>QUAID-E-AZAM CAMPUS &nbsp; / &nbsp; LAHORE</small>
@@ -177,7 +199,7 @@ export default function Walk({ mini, leave, audio }) {
         <div>
           <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> {ride ? 'Boost' : 'Run'} &nbsp; <kbd>V</kbd> Camera
         </div>
-        <div>Drag to look &nbsp; · &nbsp; Double-click to move</div>
+        <div>Drag to look · Scroll to zoom · Double-click to move</div>
       </div>
       <div
         className="walk-stick"

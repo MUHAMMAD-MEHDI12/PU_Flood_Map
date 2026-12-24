@@ -3,13 +3,15 @@ import { campus, bearing, local, grid, contains } from './ground';
 import { inside, roomAt, stops } from './places';
 import { life } from './life';
 import { weather } from './weather';
+import { walkCamera, wrap } from './camera';
 import { route } from './navigation';
 
 const clamp = T.MathUtils.clamp;
-export function run(mini, canvas, map, sync, leave) {
+export function run(mini, canvas, map, marker, sync, leave) {
   const low = mini.options.lowPower,
     scene = new T.Scene(),
     cam = new T.PerspectiveCamera(59, 1, 0.075, 410);
+  const camera = walkCamera(mini, canvas, cam, marker);
   const gl = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = !low;
   gl.shadowMap.type = T.PCFShadowMap;
@@ -40,6 +42,11 @@ export function run(mini, canvas, map, sync, leave) {
     rain = false,
     paused = false;
   let overview = false;
+  // Hold a fixed movement frame for each continuous gesture. Feeding the
+  // following camera's yaw back into strafe input would turn it into a circle.
+  let inputYaw = null, follow = false, heading = 0;
+  const pointers = new Map();
+  let pinch = 0;
   let stick = [0, 0],
     path = [],
     drag = null,
@@ -52,14 +59,14 @@ export function run(mini, canvas, map, sync, leave) {
     quality = Math.min(devicePixelRatio, low ? 1 : 1.45);
   let n = 0,
     elapsed = 0,
-    zoom = 1;
+    steeringForward = false;
   const area = () =>
     roomAt(x, z)?.name ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
   function info() {
-    const state = { ride, view, rain, paused, area: area(), room: inside(x, z) };
+    const state = { ride, view, rain, paused, area: area(), room: inside(x, z), high: camera.high, full: camera.full, closest: view === 1 || camera.closest };
     const val = JSON.stringify(state);
     if (val !== prev) {
       sync(state);
@@ -75,9 +82,15 @@ export function run(mini, canvas, map, sync, leave) {
     cam.aspect = w / h;
     cam.fov = cam.aspect < 1 ? 76 : 59;
     cam.updateProjectionMatrix();
+    camera.resize();
   }
   function clear() {
     keys.clear();
+    pointers.clear();
+    pinch = 0;
+    tap = null;
+    inputYaw = null;
+    follow = false;
     stick = [0, 0];
     drag = null;
     vx = vz = 0;
@@ -86,10 +99,10 @@ export function run(mini, canvas, map, sync, leave) {
   function jump(i) {
     clear();
     [x, z, yaw] = stops[i].slice(1);
-    face = yaw;
+    heading = face = yaw;
     pitch = i === 0 ? 0.105 : 0.13;
     view = 0;
-    zoom = 1;
+    camera.reset();
     paused = false;
     world.stream(x, z);
     info();
@@ -112,7 +125,8 @@ export function run(mini, canvas, map, sync, leave) {
         if (world.blocked(X, Z)) continue;
         x = X;
         z = Z;
-        face = yaw = 0;
+        heading = face = yaw = 0;
+        camera.reset();
         pitch = 0.16;
         overview = false;
         info();
@@ -133,7 +147,16 @@ export function run(mini, canvas, map, sync, leave) {
     }
     if (!paused) {
       if (k === 'KeyB' && !inside(x, z)) ride = !ride;
-      if (k === 'KeyV') view = (view + 1) % 3;
+      if (k === 'KeyV') {
+        view = camera.high ? 0 : (view + 1) % 3;
+        camera.reset();
+      }
+      if (k === 'Equal' || k === 'NumpadAdd') zoomBy(-1);
+      if (k === 'Minus' || k === 'NumpadSubtract') zoomBy(1);
+      if (k === 'Digit0' || k === 'Numpad0') {
+        if (view === 1) view = 0;
+        camera.fit();
+      }
       if (k === 'KeyR') rain = !rain;
     }
     info();
@@ -142,7 +165,7 @@ export function run(mini, canvas, map, sync, leave) {
     if (overview) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')) return;
-    if (!/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space)$/.test(e.code)) return;
+    if (!/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(e.code)) return;
     e.preventDefault();
     keys.add(e.code);
     if (!e.repeat) action(e.code);
@@ -150,32 +173,59 @@ export function run(mini, canvas, map, sync, leave) {
   on(window, 'keyup', (e) => keys.delete(e.code));
   on(window, 'blur', clear);
   on(window, 'resize', resize);
+  function zoomBy(by) {
+    if (paused || overview) return;
+    if (view === 1) {
+      if (by < 0) return;
+      view = 0;
+    }
+    camera.change(by);
+  }
+  function distance() {
+    const [a, b] = pointers.values();
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+  }
   on(canvas, 'pointerdown', (e) => {
+    if (paused || overview) return;
     canvas.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY, d: 0 };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size > 1) {
+      pinch = distance();
+      drag = tap = null;
+    } else drag = { x: e.clientX, y: e.clientY, d: 0 };
   });
   on(canvas, 'pointermove', (e) => {
-    if (!drag || paused) return;
+    if (!pointers.has(e.pointerId) || paused) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size >= 2) {
+      const next = distance();
+      zoomBy(4 * Math.log(pinch / next));
+      pinch = next;
+      return;
+    }
+    if (!drag) return;
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
+    follow = false;
     yaw -= dx * 0.005;
+    if (inputYaw !== null) inputYaw -= dx * 0.005;
     pitch = clamp(pitch + dy * 0.004, -0.41, 1.03);
     drag = { x: e.clientX, y: e.clientY, d: drag.d + Math.abs(dx) + Math.abs(dy) };
   });
   on(canvas, 'pointerup', (e) => {
+    if (!pointers.delete(e.pointerId)) return;
     const click = drag && drag.d < 9;
     drag = null;
     if (!click || paused) return;
     if (tap && performance.now() - tap.at < 410 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 32) {
       const { left, top, width, height } = canvas.getBoundingClientRect();
-      ray.setFromCamera(
+      const pt = camera.groundPoint(
         { x: (2 * (e.clientX - left)) / width - 1, y: 1 - (2 * (e.clientY - top)) / height },
-        cam,
+        ray, plane,
       );
-      const pt = ray.ray.intersectPlane(plane, new T.Vector3());
       if (pt) {
-        const k = Math.min(1, 120 / Math.hypot(pt.x - x, pt.z - z));
-        path = route(x, z, x + k * (pt.x - x), z + k * (pt.z - z), world.blocked);
+        const k = Math.min(1, 120 / Math.hypot(pt[0] - x, pt[1] - z));
+        path = route(x, z, x + k * (pt[0] - x), z + k * (pt[1] - z), world.blocked);
         if (path.length) {
           const [u, v] = path[path.length - 1];
           cursor.position.set(u, 0.133, v);
@@ -184,9 +234,13 @@ export function run(mini, canvas, map, sync, leave) {
       tap = null;
     } else tap = { x: e.clientX, y: e.clientY, at: performance.now() };
   });
-  on(canvas, 'pointercancel', () => (drag = null));
+  on(canvas, 'lostpointercapture', (e) => {
+    if (pointers.delete(e.pointerId)) drag = tap = null;
+  });
   on(canvas, 'wheel', (e) => {
-    zoom = clamp(zoom + e.deltaY * 0.001, 0.55, 1.78);
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 450 : 1;
+    zoomBy(clamp(e.deltaY * unit * (e.ctrlKey ? .035 : .006), -2, 2));
   });
   const ctx = map.getContext('2d');
   function miniMap() {
@@ -280,11 +334,18 @@ export function run(mini, canvas, map, sync, leave) {
       n = elapsed = 0;
     }
     const down = (a, b) => Number(keys.has(a) || keys.has(b));
-    let f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick[1],
+    const f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick[1],
       r = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + stick[0];
-    let u = Math.cos(yaw) * r - Math.sin(yaw) * f,
-      v = -Math.sin(yaw) * r - Math.cos(yaw) * f;
-    if (Math.hypot(u, v) > 0.03) path = [];
+    const moving = Math.hypot(f, r) > .07;
+    const forward = f > 0 && Math.abs(r) < .03 && !stick[0] && !stick[1];
+    if (moving) {
+      path = [];
+      if (inputYaw === null || (forward && !steeringForward)) inputYaw = follow ? heading : yaw;
+    } else inputYaw = null;
+    steeringForward = forward;
+    const basis = inputYaw ?? yaw;
+    let u = moving ? Math.cos(basis) * r - Math.sin(basis) * f : 0,
+      v = moving ? -Math.sin(basis) * r - Math.cos(basis) * f : 0;
     const fast = down('ShiftLeft', 'ShiftRight');
     let speed = ride ? (fast ? 13 : 7.2) : fast ? 5.55 : 2.92;
     if (path.length) {
@@ -307,8 +368,6 @@ export function run(mini, canvas, map, sync, leave) {
     vz += (v * mult - vz) * ease;
     const vel = Math.hypot(vx, vz);
     if (vel > 0.092) {
-      const turn = Math.atan2(-vx, -vz) - face;
-      face += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 15));
       const steps = Math.ceil((dt * vel) / 0.16);
       const oldX = x,
         oldZ = z;
@@ -316,20 +375,38 @@ export function run(mini, canvas, map, sync, leave) {
         if (!world.blocked(x + (vx * dt) / steps, z)) x += (vx * dt) / steps;
         if (!world.blocked(x, z + (vz * dt) / steps)) z += (vz * dt) / steps;
       }
-      if (Math.hypot(oldX - x, oldZ - z) < 0.0001) path = [];
-      phase += dt * Math.min(15, vel * 3.8);
+      if (Math.hypot(oldX - x, oldZ - z) < .0001) path = [];
+      else {
+        heading = Math.atan2(oldX - x, oldZ - z);
+        if ((moving || path.length) && !drag) follow = true;
+        phase += dt * Math.min(15, vel * 3.8);
+      }
     }
+    face += wrap(heading - face) * (1 - Math.exp(-dt * 15));
+    if (follow && !drag) {
+      const diff = wrap(heading - yaw);
+      const rate = view === 1 ? 12 : ride ? 8 : 6.5;
+      const step = clamp(diff * (1 - Math.exp(-rate * dt)), -5 * dt, 5 * dt);
+      yaw += Math.abs(diff) < .0002 ? diff : step;
+    }
+    const zoom = camera.step(dt, yaw);
     const indoor = inside(x, z);
     if (indoor) ride = false;
     world.stream(x, z);
-    const d =
-      (view === 1 ? 0 : view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < 0.72 ? 6.2 : 5.6) *
-      zoom;
-    const angle = view === 2 ? (indoor ? 0.47 : 0.88) : pitch;
+    if (camera.high) {
+      camera.render(x, z, face);
+      info();
+      return;
+    }
+    const base = view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < .72 ? 6.2 : 5.6;
+    const lift = T.MathUtils.smoothstep(zoom, 0, 3);
+    const d = view === 1 ? 0 : base * (48 / base) ** (zoom / 3);
+    const tilt = view === 2 ? (indoor ? .47 : .88) : pitch;
+    const angle = T.MathUtils.lerp(tilt, Math.PI / 2, lift);
     const dx = Math.sin(yaw) * Math.cos(angle),
       dz = Math.cos(yaw) * Math.cos(angle);
     let range = d;
-    for (let s = 0.24; s <= d; s += 0.235)
+    for (let s = 0.24; s <= d && angle < 1.12; s += 0.235)
       if (world.blocked(x + dx * s, z + dz * s, true)) {
         range = Math.max(0, s - 0.35);
         break;
@@ -337,7 +414,7 @@ export function run(mini, canvas, map, sync, leave) {
     const height = view === 1 ? 1.68 + (ride ? 0.21 : 0) : indoor ? 1.32 : 1.46;
     cam.position.set(
       x + range * dx,
-      clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 30),
+      clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 52),
       z + range * dz,
     );
     cam.rotation.set(-angle, yaw, 0, 'YXZ');
@@ -353,6 +430,7 @@ export function run(mini, canvas, map, sync, leave) {
   raf = requestAnimationFrame(tick);
   return {
     action,
+    zoomBy,
     jump,
     locate,
     travel,
