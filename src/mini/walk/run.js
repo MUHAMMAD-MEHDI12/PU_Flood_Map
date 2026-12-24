@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { campus, bearing, local, grid, contains } from './ground';
-import { inside, roomAt, stops, texture } from './places';
+import { inside, roomAt, stops } from './places';
 import { life } from './life';
 import { weather } from './weather';
 import { route } from './navigation';
@@ -14,7 +14,7 @@ export function run(mini, canvas, map, sync, leave) {
   gl.shadowMap.enabled = !low;
   gl.shadowMap.type = T.PCFShadowMap;
   gl.shadowMap.autoUpdate = false;
-  const world = campus(scene, mini.data, low),
+  const world = campus(scene, mini.data, low, mini.clearance),
     actors = life(scene, mini.data, world, low),
     sky = weather(scene, low);
   const abort = new AbortController(),
@@ -53,124 +53,13 @@ export function run(mini, canvas, map, sync, leave) {
   let n = 0,
     elapsed = 0,
     zoom = 1;
-  let destination = null,
-    fromGate = false,
-    guide = [];
-  const trail = new T.Group();
-  scene.add(trail);
-  function end() {
-    for (const m of trail.children) {
-      if (!m.isSprite) m.geometry.dispose();
-      m.material.map?.dispose();
-      m.material.dispose();
-    }
-    trail.clear();
-    destination = null;
-    fromGate = false;
-    guide = [];
-    info();
-  }
   const area = () =>
     roomAt(x, z)?.name ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
-  function visit(d, along = false) {
-    jump(0);
-    destination = d;
-    fromGate = along;
-    guide = d.route.map(([a, b]) => local(a, b));
-    const [tx, tz] = local(d.x, d.y);
-    const roomIndex = d.name === 'Café' ? 1 : d.name === 'Administration Block' ? 2 : 0;
-    if (!along) {
-      if (roomIndex) [x, z, yaw] = stops[roomIndex].slice(1);
-      else {
-        [x, z] = guide.at(-1);
-        yaw = Math.atan2(x - tx, z - tz);
-        if (Math.hypot(x - tx, z - tz) < 2) {
-          const ring = world.buildings[d.building].ring;
-          const centre = ring.reduce(
-            ([a, b], [u, v]) => [a + u / ring.length, b + v / ring.length],
-            [0, 0],
-          );
-          yaw = Math.atan2(x - centre[0], z - centre[1]);
-        }
-      }
-      face = yaw;
-      world.stream(x, z);
-    }
-    const pts = guide.map(([a, b]) => new T.Vector3(a, 0.156, b));
-    const line = new T.CurvePath();
-    for (let j = 1; j < pts.length; j++) line.add(new T.LineCurve3(pts[j - 1], pts[j]));
-    if (along) {
-      const m = new T.Mesh(
-        new T.TubeGeometry(line, Math.ceil(line.getLength()), 0.105, 5, false),
-        new T.MeshBasicMaterial({ color: '#0cd8cf' }),
-      );
-      trail.add(m);
-    }
-    const mark = new T.Mesh(
-      new T.RingGeometry(0.73, 0.96, 40).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: '#00a8a2', side: T.DoubleSide }),
-    );
-    mark.position.copy(pts.at(-1));
-    trail.add(mark);
-    const building = world.buildings[d.building];
-    // A label identifies the closest mapped wall, even where the POI is inside a block.
-    if (!roomIndex) {
-      const [ex, ez] = guide.at(-1);
-      let nearest = Infinity,
-        fx = tx,
-        fz = tz;
-      building.ring.forEach(([a, b], j) => {
-        const [c, d] = building.ring[(j + 1) % building.ring.length],
-          dx = c - a,
-          dz = d - b;
-        const k = clamp(((ex - a) * dx + (ez - b) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-        const u = a + k * dx,
-          v = b + k * dz,
-          dist = Math.hypot(ex - u, ez - v);
-        if (dist < nearest) {
-          nearest = dist;
-          fx = u;
-          fz = v;
-        }
-      });
-      if (!along) face = yaw = Math.atan2(x - fx, z - fz);
-      const w = Math.max(420, d.name.length * 28 + 60);
-      const label = texture(w, 110, (g, w, h) => {
-        g.fillStyle = '#083d40';
-        g.beginPath();
-        g.roundRect(2, 2, w - 4, h - 4, 22);
-        g.fill();
-        g.strokeStyle = '#ffedc8';
-        g.lineWidth = 4;
-        g.stroke();
-        g.font = 'bold 48px system-ui';
-        g.fillStyle = '#fff9e5';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(d.name, w / 2, h / 2, w - 42);
-      });
-      const sign = new T.Sprite(new T.SpriteMaterial({ map: label, depthTest: false, depthWrite: false }));
-      sign.position.set(fx, 3.35, fz);
-      const scale = clamp(nearest / 14, 0.71, 1.54);
-      sign.scale.set((scale * w) / 110, scale, 1);
-      sign.renderOrder = 10;
-      trail.add(sign);
-    }
-    info();
-  }
+
   function info() {
-    const state = {
-      target: destination?.name,
-      fromGate,
-      ride,
-      view,
-      rain,
-      paused,
-      area: area(),
-      room: inside(x, z),
-    };
+    const state = { ride, view, rain, paused, area: area(), room: inside(x, z) };
     const val = JSON.stringify(state);
     if (val !== prev) {
       sync(state);
@@ -195,7 +84,6 @@ export function run(mini, canvas, map, sync, leave) {
     path = [];
   }
   function jump(i) {
-    end();
     clear();
     [x, z, yaw] = stops[i].slice(1);
     face = yaw;
@@ -222,7 +110,6 @@ export function run(mini, canvas, map, sync, leave) {
         const X = a + radius * Math.cos(j * 0.31416),
           Z = b + radius * Math.sin(j * 0.31416);
         if (world.blocked(X, Z)) continue;
-        end();
         x = X;
         z = Z;
         face = yaw = 0;
@@ -252,7 +139,7 @@ export function run(mini, canvas, map, sync, leave) {
     info();
   }
   on(window, 'keydown', (e) => {
-    if (overview || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
+    if (overview) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')) return;
     if (!/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space)$/.test(e.code)) return;
@@ -338,18 +225,6 @@ export function run(mini, canvas, map, sync, leave) {
       g.beginPath();
       g.arc(a, b, 1.54, 0, 7);
       g.fillStyle = '#629252';
-      g.fill();
-    }
-    if (guide.length) {
-      g.beginPath();
-      g.strokeStyle = '#00776e';
-      g.lineWidth = 2.2;
-      for (const [u, v] of guide) g.lineTo(u, v);
-      g.stroke();
-      const [a, b] = guide.at(-1);
-      g.beginPath();
-      g.arc(a, b, 4.2, 0, 7);
-      g.fillStyle = '#b33729';
       g.fill();
     }
     g.fillStyle = '#1a4569';
@@ -478,11 +353,6 @@ export function run(mini, canvas, map, sync, leave) {
   raf = requestAnimationFrame(tick);
   return {
     action,
-    visit,
-    end,
-    follow: () => {
-      if (destination) visit(destination, !fromGate);
-    },
     jump,
     locate,
     travel,

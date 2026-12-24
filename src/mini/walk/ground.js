@@ -1,3 +1,4 @@
+import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
@@ -21,7 +22,7 @@ export function contains(r, x, z) {
 }
 const polygon = (r) =>
   new T.ShapeGeometry(new T.Shape(r.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2);
-export function campus(scene, data, lp) {
+export function campus(scene, data, lp, clearance) {
   const obstacles = [],
     places = landmarks(scene, obstacles),
     boundary = project(data.pu);
@@ -59,6 +60,10 @@ export function campus(scene, data, lp) {
       bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
     };
   });
+  const signs = addFacadeSigns(scene, data, (x, y, h) => {
+    const [u, v] = local(x, y);
+    return new T.Vector3(u, h, v);
+  });
   const roads = [];
   for (const e of data.roads) {
     if (e.t) continue;
@@ -93,7 +98,10 @@ export function campus(scene, data, lp) {
           return Math.abs(u) < 14 && v > -10 && v < 21;
         }),
     )
-    .concat(places.trees);
+    .concat(places.trees.filter(([x, z]) => {
+      const [east, south] = grid(x, z);
+      return clearance.clear(east, -south);
+    }));
   const packs = [];
   function batch(geo, n, shade = true) {
     const mesh = new Pieces(n, geo);
@@ -129,6 +137,8 @@ export function campus(scene, data, lp) {
   const radius = lp ? 165 : 230;
   function stream(X, Z) {
     if (Math.hypot(X - lastX, Z - lastZ) < 43) return;
+    for (const sign of signs)
+      sign.visible = Math.hypot(sign.position.x - X, sign.position.z - Z) < radius;
     lastX = X;
     lastZ = Z;
     packs.forEach((m) => (m.count = 0));

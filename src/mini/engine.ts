@@ -1,3 +1,5 @@
+import { addFacadeSigns, clearOfSigns } from './facadeSigns';
+import { RoadClearance } from './roadClearance';
 import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -36,6 +38,7 @@ export const HALF = [8, 7, 6, 5, 4, 3, 2.3];
 
 
 export class Mini {
+  readonly clearance: RoadClearance;
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera: THREE.OrthographicCamera;
@@ -68,7 +71,9 @@ export class Mini {
   private el: HTMLElement;
   constructor(el: HTMLElement, data: SceneData, heightImg: HTMLImageElement, groundTex: THREE.Texture, lowPower: boolean) {
     this.el = el;
-    this.data = data;
+    this.clearance = new RoadClearance(data.roads, HALF);
+    const trees = data.trees.filter(([x, y, r]) => this.clearance.clear(x, y) && clearOfSigns(x, y, r));
+    this.data = { ...data, trees };
     this.options.lowPower = lowPower;
     const { nx, ny, dx } = data.grid;
     this.cx = (nx * dx) / 2;
@@ -137,6 +142,7 @@ export class Mini {
     this.buildBase();
     this.buildWater();
     this.buildBuildings();
+    addFacadeSigns(this.scene, this.data, this.w.bind(this), this.H.bind(this));
     this.buildTrees();
     this.buildHedges();
     this.buildLamps();

@@ -39,29 +39,19 @@ interiors are illustrative fit-outs within the mapped footprints. Their doors
 and furniture are approximations. Other buildings are exterior models.
 The music button toggles the instrumental loop generated with OpenAI Sound.
 
-## Department finder
+## Campus signs and roadside trees
 
-Use **Find department** on the whole map or **Find dept.** while walking.
-The directory covers 13 academic and campus destinations. Pick a result to
-highlight its building. **Gate 1 route** displays a suggested approach.
-**Walk here** places the player near the building. Select the circular
-minimap to travel elsewhere.
+Names on building fronts come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+under the ODbL. The source node, way or relation for each plaque is recorded
+in `src/mini/facadeSigns.ts`. Append that identifier to `https://www.openstreetmap.org/`
+to inspect the source. The plates are placed on exterior walls of the original
+Overture models. Wall selection and lettering are illustrative. The plates
+do not identify surveyed entrances or cover every department.
 
-Source points in `src/mini/destinations.ts` are linked individually. These
-include OpenStreetMap via Mapcarta, the Rentech academic listings and
-WorldPlaces. The entrance is an approximate placement on the western
-approach based on the [PU guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf)
-and the supplied Gate 1 photograph. The walk uses a flat metre grid and the
-same Overture footprint rings as the aerial model. The two café records
-overlap in the source data and share one entrance. Names refer to a mapped
-location or wing and can span part of a shared building.
-
-Suggested approaches were generated on a one-metre cost grid using the
-scene's roads, building polygons, tree positions, water and boundary.
-They favour roads. Some connections cross open ground. The routes end near
-the buildings, with lengths rounded to 10 m. They have not been field checked.
-Check signs on campus for access restrictions and entrances. Revalidate the
-footprint indices and routes whenever scene.json changes.
+The same road clearance check runs for the miniature and the walk, including
+the extra avenue trees at Gate 1. It uses the width of each surface road and
+keeps trunks outside the pavement at bends and junctions. Original ground
+imagery and building footprints are unchanged.
 
 Walk modules load on demand. The aerial renderer waits while this mode is
 open. Nearby geometry is batched, with a shorter view distance and no live
