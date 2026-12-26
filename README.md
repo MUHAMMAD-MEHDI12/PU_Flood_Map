@@ -44,7 +44,7 @@ The music button toggles the instrumental loop generated with OpenAI Sound.
 
 ## Campus signs and roadside trees
 
-Names on building fronts come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+Most names on building fronts come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 under the ODbL. The source node, way or relation for each plaque is recorded
 in `src/mini/facadeSigns.ts`. Append that identifier to `https://www.openstreetmap.org/`
 to inspect the source. The plates are placed on exterior walls of the original
@@ -68,3 +68,23 @@ approximations scaled to the existing entrance road. Brickwork, trees with
 painted trunks and kerbs are styled from the campus videos. The footage
 is not included in the site. The wet road effect uses a small reflection
 texture only near Gate 1 when rain is active.
+
+## Visiting the landmarks
+
+In **Campus walk**, select the round map and choose a destination or tap an open
+part of the map. Gate 1 opens for approaching players and traffic. Both canal
+underpasses follow the original OSM tunnel links. Walk or ride down the ramps
+from either end. The floor depth, ramp lengths and architectural details are
+illustrative.
+
+The blue auditorium bays, the IBA balcony, the Space Science portico and
+residential hall arcades are modelled from campus photos. The source images
+are not distributed. The original building rings and water polygons remain
+in the scene. The mosque footprint includes its courtyard. Source matches
+include OSM ways 319504949 (mosque), 323487820 (examination centre),
+30968991 (Hostel Road), 404877336 and 1222349907 (IBA), and 352417746
+(Space Science). The Agricultural Sciences label is an estimate on the
+block beyond IAS using MPPL on the [university guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf).
+Verify this entrance before using it for directions. Landmark indices in
+`src/mini/landmarks.ts` refer to this scene version and must be rematched
+if the Overture extract is replaced.

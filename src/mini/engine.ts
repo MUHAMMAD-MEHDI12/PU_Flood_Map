@@ -1,3 +1,4 @@
+import { architecture, openView, styleBuilding } from './landmarks';
 import { addFacadeSigns, clearOfSigns } from './facadeSigns';
 import { RoadClearance } from './roadClearance';
 import * as THREE from 'three';
@@ -72,8 +73,8 @@ export class Mini {
   constructor(el: HTMLElement, data: SceneData, heightImg: HTMLImageElement, groundTex: THREE.Texture, lowPower: boolean) {
     this.el = el;
     this.clearance = new RoadClearance(data.roads, HALF);
-    const trees = data.trees.filter(([x, y, r]) => this.clearance.clear(x, y) && clearOfSigns(x, y, r));
-    this.data = { ...data, trees };
+    const trees = data.trees.filter(([x, y, r]) => this.clearance.clear(x, y) && clearOfSigns(x, y, r) && openView(x, y, r));
+    this.data = { ...data, buildings: data.buildings.map(styleBuilding), trees };
     this.options.lowPower = lowPower;
     const { nx, ny, dx } = data.grid;
     this.cx = (nx * dx) / 2;
@@ -142,6 +143,7 @@ export class Mini {
     this.buildBase();
     this.buildWater();
     this.buildBuildings();
+    architecture(this.scene, this.data, this.w.bind(this), this.H.bind(this));
     this.buildEntrance();
     addFacadeSigns(this.scene, this.data, this.w.bind(this), this.H.bind(this));
     this.buildTrees();

@@ -1,3 +1,4 @@
+import { views } from '../landmarks';
 import * as T from 'three';
 import { campus, bearing, local, grid, contains } from './ground';
 import { inside, roomAt, stops } from './places';
@@ -44,7 +45,9 @@ export function run(mini, canvas, map, marker, sync, leave) {
   let overview = false;
   // Hold a fixed movement frame for each continuous gesture. Feeding the
   // following camera's yaw back into strafe input would turn it into a circle.
-  let inputYaw = null, follow = false, heading = 0;
+  let inputYaw = null,
+    follow = false,
+    heading = 0;
   const pointers = new Map();
   let pinch = 0;
   let stick = [0, 0],
@@ -60,13 +63,30 @@ export function run(mini, canvas, map, marker, sync, leave) {
   let n = 0,
     elapsed = 0,
     steeringForward = false;
+  const lookouts = views.map(([name, e, n, u, v]) => [name, ...local(e, n), ...local(u, v)]);
   const area = () =>
     roomAt(x, z)?.name ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
+    (world.passage.at(x, z)
+      ? 'PU underpass'
+      : lookouts.find(([, a, b]) => Math.hypot(a - x, b - z) < 8)?.[0] ||
+        lookouts.find(
+          ([, a, b, u, v]) => Math.min(Math.hypot(a - x, b - z), Math.hypot(u - x, v - z)) < 32,
+        )?.[0]) ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
   function info() {
-    const state = { ride, view, rain, paused, area: area(), room: inside(x, z), high: camera.high, full: camera.full, closest: view === 1 || camera.closest };
+    const state = {
+      ride,
+      view,
+      rain,
+      paused,
+      area: area(),
+      room: inside(x, z),
+      high: camera.high,
+      full: camera.full,
+      closest: view === 1 || camera.closest,
+    };
     const val = JSON.stringify(state);
     if (val !== prev) {
       sync(state);
@@ -113,7 +133,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
     const [east, south] = grid(x, z);
     return [east / (mini.cx * 2), south / (mini.cz * 2)];
   }
-  function travel(u, v) {
+  function travel(u, v, focus) {
     const [a, b] = local(u * mini.cx * 2, -v * mini.cz * 2);
     if (!contains(world.boundary, a, b)) return false;
     world.stream(a, b);
@@ -125,9 +145,18 @@ export function run(mini, canvas, map, marker, sync, leave) {
         if (world.blocked(X, Z)) continue;
         x = X;
         z = Z;
-        heading = face = yaw = 0;
+        heading = face = yaw = focus ? Math.atan2(x - focus[3], z - focus[4]) : 0;
+        view = 0;
         camera.reset();
-        pitch = 0.16;
+        pitch = !focus
+          ? 0.16
+          : focus[0].includes('underpass')
+            ? 0.13
+            : focus[0] === 'Jamia Masjid'
+              ? -0.125
+              : focus[0] === 'Faisal Auditorium'
+                ? -0.041
+                : 0.038;
         overview = false;
         info();
         return true;
@@ -165,7 +194,12 @@ export function run(mini, canvas, map, marker, sync, leave) {
     if (overview) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')) return;
-    if (!/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(e.code)) return;
+    if (
+      !/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(
+        e.code,
+      )
+    )
+      return;
     e.preventDefault();
     keys.add(e.code);
     if (!e.repeat) action(e.code);
@@ -219,16 +253,18 @@ export function run(mini, canvas, map, marker, sync, leave) {
     if (!click || paused) return;
     if (tap && performance.now() - tap.at < 410 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 32) {
       const { left, top, width, height } = canvas.getBoundingClientRect();
+      plane.constant = -0.08 - (world.passage.at(x, z)?.floor ?? 0);
       const pt = camera.groundPoint(
         { x: (2 * (e.clientX - left)) / width - 1, y: 1 - (2 * (e.clientY - top)) / height },
-        ray, plane,
+        ray,
+        plane,
       );
       if (pt) {
         const k = Math.min(1, 120 / Math.hypot(pt[0] - x, pt[1] - z));
         path = route(x, z, x + k * (pt[0] - x), z + k * (pt[1] - z), world.blocked);
         if (path.length) {
           const [u, v] = path[path.length - 1];
-          cursor.position.set(u, 0.133, v);
+          cursor.position.set(u, 0.133 + (world.passage.at(u, v)?.floor ?? 0), v);
         }
       }
       tap = null;
@@ -240,7 +276,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
   on(canvas, 'wheel', (e) => {
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 450 : 1;
-    zoomBy(clamp(e.deltaY * unit * (e.ctrlKey ? .035 : .006), -2, 2));
+    zoomBy(clamp(e.deltaY * unit * (e.ctrlKey ? 0.035 : 0.006), -2, 2));
   });
   const ctx = map.getContext('2d');
   function miniMap() {
@@ -336,8 +372,8 @@ export function run(mini, canvas, map, marker, sync, leave) {
     const down = (a, b) => Number(keys.has(a) || keys.has(b));
     const f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') - stick[1],
       r = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + stick[0];
-    const moving = Math.hypot(f, r) > .07;
-    const forward = f > 0 && Math.abs(r) < .03 && !stick[0] && !stick[1];
+    const moving = Math.hypot(f, r) > 0.07;
+    const forward = f > 0 && Math.abs(r) < 0.03 && !stick[0] && !stick[1];
     if (moving) {
       path = [];
       if (inputYaw === null || (forward && !steeringForward)) inputYaw = follow ? heading : yaw;
@@ -375,7 +411,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
         if (!world.blocked(x + (vx * dt) / steps, z)) x += (vx * dt) / steps;
         if (!world.blocked(x, z + (vz * dt) / steps)) z += (vz * dt) / steps;
       }
-      if (Math.hypot(oldX - x, oldZ - z) < .0001) path = [];
+      if (Math.hypot(oldX - x, oldZ - z) < 0.0001) path = [];
       else {
         heading = Math.atan2(oldX - x, oldZ - z);
         if ((moving || path.length) && !drag) follow = true;
@@ -387,7 +423,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
       const diff = wrap(heading - yaw);
       const rate = view === 1 ? 12 : ride ? 8 : 6.5;
       const step = clamp(diff * (1 - Math.exp(-rate * dt)), -5 * dt, 5 * dt);
-      yaw += Math.abs(diff) < .0002 ? diff : step;
+      yaw += Math.abs(diff) < 0.0002 ? diff : step;
     }
     const zoom = camera.step(dt, yaw);
     const indoor = inside(x, z);
@@ -398,10 +434,10 @@ export function run(mini, canvas, map, marker, sync, leave) {
       info();
       return;
     }
-    const base = view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < .72 ? 6.2 : 5.6;
+    const base = view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < 0.72 ? 6.2 : 5.6;
     const lift = T.MathUtils.smoothstep(zoom, 0, 3);
     const d = view === 1 ? 0 : base * (48 / base) ** (zoom / 3);
-    const tilt = view === 2 ? (indoor ? .47 : .88) : pitch;
+    const tilt = view === 2 ? (indoor ? 0.47 : 0.88) : pitch;
     const angle = T.MathUtils.lerp(tilt, Math.PI / 2, lift);
     const dx = Math.sin(yaw) * Math.cos(angle),
       dz = Math.cos(yaw) * Math.cos(angle);
@@ -417,6 +453,23 @@ export function run(mini, canvas, map, marker, sync, leave) {
       clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 52),
       z + range * dz,
     );
+    const pathLevel = world.passage.at(x, z);
+    if (pathLevel && !camera.high) {
+      const eyeLevel = world.passage.at(cam.position.x, cam.position.z, 6);
+      const floor = eyeLevel?.floor ?? 0;
+      cam.position.y += floor;
+      if (eyeLevel?.covered || pathLevel.covered) {
+        cam.position.y = Math.min(-1.72, cam.position.y);
+        if (angle > 0.38) {
+          const reach = Math.min(range, 2.87 / Math.sin(angle));
+          cam.position.set(
+            x + reach * dx,
+            pathLevel.floor + height + reach * Math.sin(angle) * 0.75,
+            z + reach * dz,
+          );
+        }
+      }
+    }
     cam.rotation.set(-angle, yaw, 0, 'YXZ');
     actors(x, z, face, phase, Math.min(1, vel / 2.6), ride, rain, time, dt, range < 0.88, cam.position);
     sky(x, z, time, dt, rain, world, cam);
@@ -434,6 +487,10 @@ export function run(mini, canvas, map, marker, sync, leave) {
     jump,
     locate,
     travel,
+    visit(i) {
+      const [, e, n] = views[i];
+      return travel(e / (mini.cx * 2), -n / (mini.cz * 2), lookouts[i]);
+    },
     closeMap: () => (overview = false),
     stick: (a, b) => (stick = [a, b]),
     dispose() {

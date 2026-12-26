@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { asset } from '../asset';
 import { run } from './run';
+import { views } from '../landmarks';
 import { stops } from './places';
 import './walk.css';
 const icons = {
@@ -121,18 +122,37 @@ export default function Walk({ mini, leave, audio }) {
       />
       <div className="walk-position" ref={marker} aria-label="Your position">
         <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 2L29 28 16 23 3 28Z" fill="#b32947" stroke="white" strokeWidth="3" strokeLinejoin="round" />
+          <path
+            d="M16 2L29 28 16 23 3 28Z"
+            fill="#b32947"
+            stroke="white"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
         </svg>
       </div>
       <div className="walk-zoom" role="group" aria-label="Camera zoom">
-        <button aria-label="Zoom in" title="Zoom in (+)" disabled={state.closest} onClick={() => api.current?.zoomBy(-1)}>
+        <button
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          disabled={state.closest}
+          onClick={() => api.current?.zoomBy(-1)}
+        >
           <Icon name="plus" />
         </button>
-        <button aria-label="Zoom out" title="Zoom out (−)" disabled={state.full} onClick={() => api.current?.zoomBy(1)}>
+        <button
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          disabled={state.full}
+          onClick={() => api.current?.zoomBy(1)}
+        >
           <Icon name="minus" />
         </button>
-        <button aria-label={state.full ? 'Return to player' : 'Show whole campus'}
-          title={state.full ? 'Return to player (0)' : 'Show whole campus (0)'} onClick={() => act('Digit0')}>
+        <button
+          aria-label={state.full ? 'Return to player' : 'Show whole campus'}
+          title={state.full ? 'Return to player (0)' : 'Show whole campus (0)'}
+          onClick={() => act('Digit0')}
+        >
           <Icon name={state.full ? 'centre' : 'fit'} />
         </button>
       </div>
@@ -233,6 +253,14 @@ export default function Walk({ mini, leave, audio }) {
               />
               <span style={{ left: point[0] * 100 + '%', top: point[1] * 100 + '%' }} />
             </div>
+            <nav aria-label="Campus landmarks" className="walk-places">
+              {views.map(([name], i) => (
+                <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <small>≈ Approximate location based on the former MPPL site</small>
           </div>
         </div>
       )}

@@ -48,22 +48,6 @@ export function entrance(p, panel, sign, block) {
         for (const v of [-0.19, 0.19]) box(ink, post + u, 3.59, v, 0.045, 0.62, 0.045);
       cap(ink, post, 3.97, 0, 0.8, 0.31, 0.8);
       ball(brass, post, 4.18, 0, 0.12, 0.18, 0.12);
-      for (let j = 0; j <= 16; j++) {
-        const t = j / 16,
-          z = -0.35 - 2.64 * t;
-        const h = 2.78 + 0.4 * Math.sin(Math.PI * t);
-        rod(blue, post, h / 2, z, 0.046, h, 0.046);
-        cap(brass, post, h + 0.075, z, 0.088, 0.19, 0.088);
-        if (j)
-          link(
-            blue,
-            [post, h - 0.14, z],
-            [post, 2.64 + 0.4 * Math.sin((Math.PI * (j - 1)) / 16), z + 0.165],
-            0.077,
-            rod,
-          );
-      }
-      for (const d of [-1, 1]) shield(post + d * 0.07, 1.66, -1.68, (d * Math.PI) / 2);
     }
     // Tall bent-arm lights, clipped verges and black/yellow kerbs.
     for (let i = 0; i < 7; i++) {

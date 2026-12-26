@@ -92,9 +92,10 @@ export function umbrella(p, c, y = 2.16) {
 export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
   const { box, soft, ball, link, shade } = p;
   const hero = i === 0,
-    shirt = hero ? '#00675d' : shirts[i % shirts.length],
+    guard = mode === 'guard',
+    shirt = guard ? '#157340' : hero ? '#00675d' : shirts[i % shirts.length],
     skin = skins[i % 5],
-    pants = i % 3 ? '#334159' : dark;
+    pants = guard ? '#16402d' : i % 3 ? '#334159' : dark;
   const seated = ['read', 'eat', 'type'].includes(mode),
     ride = mode === 'ride',
     joy = mode === 'dance',
@@ -121,7 +122,7 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
     }
     link(pants, hip, knee, 0.185);
     link(pants, knee, ankle, 0.148);
-    soft(snow, ankle[0], ankle[1] - 0.058, ankle[2] - 0.048, 0.163, 0.135, 0.287);
+    soft(guard ? dark : snow, ankle[0], ankle[1] - 0.058, ankle[2] - 0.048, 0.163, 0.135, 0.287);
     box(metal, ankle[0], ankle[1] - 0.105, ankle[2] - 0.048, 0.165, 0.044, 0.285);
     const shoulder = [s * 0.208, h + 0.435, 0],
       elbow = [s * 0.285, h + 0.166, 0.126 * k],
@@ -139,6 +140,10 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
         hand[1] += 0.36 * (0.5 + 0.5 * c);
         hand[2] += 0.28 * (0.5 + 0.5 * c);
       }
+    }
+    if (guard && s === 1) {
+      elbow.splice(0, 3, 0.29, 1.04, -0.18);
+      hand.splice(0, 3, 0.23, 1.22, -0.47);
     }
     if (joy) {
       elbow[0] = s * 0.44;
@@ -167,7 +172,15 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
     box(hair, s * 0.085, head, -0.213, 0.03, 0.043, 0.01);
   }
   box('#8b4031', 0, head - 0.093, -0.214, 0.063, 0.014, 0.008);
-  if (!seated) {
+  if (guard) {
+    p.rod('#155632', 0, head + 0.245, 0, 0.53, 0.19, 0.53);
+    soft('#163f30', 0, head + 0.17, -0.18, 0.51, 0.058, 0.36);
+    box('#f7be54', 0, head + 0.23, -0.268, 0.07, 0.092, 0.02);
+    box('#202821', 0, h + 0.018, 0, 0.49, 0.116, 0.36);
+    box('#e8b44c', 0, h + 0.018, -0.19, 0.116, 0.088, 0.02);
+    box('#eac464', -0.12, h + 0.33, -0.173, 0.087, 0.094, 0.016);
+    for (const side of [-1, 1]) box('#103327', side * 0.21, h + 0.489, 0, 0.105, 0.049, 0.23);
+  } else if (!seated) {
     const bag = hero ? '#eba141' : i % 2 ? '#8d4430' : '#2f425b';
     soft(bag, 0, h + 0.21, 0.225, 0.392, 0.485, 0.194);
     soft(bag, 0, h + 0.105, 0.335, 0.323, 0.168, 0.084);

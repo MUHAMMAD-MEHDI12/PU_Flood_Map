@@ -1,3 +1,5 @@
+import { architecture, plainShell } from '../landmarks';
+import { crossings } from './underpass';
 import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
 import { HALF } from '../engine';
@@ -54,6 +56,7 @@ export function campus(scene, data, lp, clearance) {
       z = ring.map((a) => a[1]);
     return {
       ring,
+      id,
       h,
       c,
       room: rooms.find((r) => r.ids.includes(id)),
@@ -64,6 +67,19 @@ export function campus(scene, data, lp, clearance) {
     const [u, v] = local(x, y);
     return new T.Vector3(u, h, v);
   });
+  const details = architecture(scene, data, (x, y, h) => {
+    const [u, v] = local(x, y);
+    return new T.Vector3(u, h, v);
+  });
+  const promenades = details
+    .filter((g) => g.userData.walkers)
+    .map((g) => {
+      const { width, z, covered, m } = g.userData.walkers;
+      const start = new T.Vector3(0, 0, z).applyMatrix4(m);
+      const dir = new T.Vector3(1, 0, 0).transformDirection(m);
+      return { start, dir, width, covered };
+    });
+  const passage = crossings(scene, data, local);
   const roads = [];
   for (const e of data.roads) {
     if (e.t) continue;
@@ -92,6 +108,7 @@ export function campus(scene, data, lp, clearance) {
     .filter(
       ([x, z]) =>
         !(Math.abs(x) < 9 && z > -119 && z < 15) &&
+        !passage.at(x, z, 6) &&
         !inside(x, z) &&
         !rooms.some((r) => {
           const [u, v] = relative(r, x, z);
@@ -172,6 +189,7 @@ export function campus(scene, data, lp, clearance) {
   };
   road.material.dispose();
   road.material = roadMat;
+  for (const mat of [lawn.material, roadMat, curb.material, shade.material, patch.material]) passage.cut(mat);
   const roofs = new T.Group();
   scene.add(roofs);
   const roofMat = new T.MeshLambertMaterial({ color: 0xd6c7ac, side: T.DoubleSide });
@@ -183,6 +201,10 @@ export function campus(scene, data, lp, clearance) {
   const radius = lp ? 165 : 230;
   function stream(X, Z) {
     if (Math.hypot(X - lastX, Z - lastZ) < 43) return;
+    for (const group of details) {
+      const a = group.userData.anchor;
+      group.visible = Math.hypot(a.x - X, a.z - Z) < radius + 100;
+    }
     for (const sign of signs) sign.visible = Math.hypot(sign.position.x - X, sign.position.z - Z) < radius;
     // Keep triangles local to prevent loss of depth precision on grazing views.
     lawn.position.set(20 * Math.round(X / 20), 0, 20 * Math.round(Z / 20));
@@ -232,7 +254,8 @@ export function campus(scene, data, lp, clearance) {
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
-    for (const { ring, h, c, room } of blocks) {
+    for (const { ring, h, c, room, id } of blocks) {
+      if (id === 1425) continue;
       const roof = new T.Mesh(polygon(ring), roofMat);
       roof.position.y = h;
       roofs.add(roof);
@@ -263,6 +286,24 @@ export function campus(scene, data, lp, clearance) {
               cube.part(m, '#e7d7bf', 0, y - 0.93, k - l / 2, 0.45, 0.135, 2.1);
               cube.part(m, '#fff2db', 0, y + 1, k - l / 2, 0.78, 0.16, 2.46);
             }
+          continue;
+        }
+        if (plainShell(id)) {
+          bricks.part(m, id === 1472 || id === 1333 ? '#d6d1c4' : '#a75846', 0, h / 2, 0, 0.225, h, l + 0.09);
+          if (id !== 638 && id !== 1333) cube.part(m, '#eee5d4', 0, h, 0, 0.44, 0.21, l + 0.18);
+          if (
+            ![1333, 638, 1472].includes(id) &&
+            l > 6 &&
+            h > 6 &&
+            id !== 290 &&
+            id !== 498 &&
+            id !== 581 &&
+            id !== 861 &&
+            id !== 868 &&
+            cube.count < 16300
+          ) {
+            for (let y = 5.8; y < h - 0.6; y += 4) cube.part(m, '#36444a', 0, y, 0, 0.26, 1.66, l - 0.9);
+          }
           continue;
         }
         const wall = c === 0 || c === 3 ? cube : bricks;
@@ -376,7 +417,18 @@ export function campus(scene, data, lp, clearance) {
       p.finish();
     }
   }
+  const gate = { open: 1 };
   function blocked(x, z, cam = false) {
+    const crossing = passage.at(x, z, 5.85);
+    if (crossing) return Math.abs(crossing.side) > 4.92;
+    if (!cam && z > -3.25 && z < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
+      const a = (gate.open * Math.PI) / 2;
+      for (const hinge of [-6.34, 0, 6.34]) {
+        const dx = Math.abs(x - hinge);
+        if (dx * Math.cos(a) - z * Math.sin(a) < 3.38 && Math.abs(dx * Math.sin(a) + z * Math.cos(a)) < 0.28)
+          return true;
+      }
+    }
     if (!contains(boundary, x, z)) return true;
     if (
       obstacles.some(
@@ -386,8 +438,13 @@ export function campus(scene, data, lp, clearance) {
     )
       return true;
     if (
-      blocks.some(({ ring, room, bounds: [a, b, c, d] }) => {
+      blocks.some(({ ring, id, room, bounds: [a, b, c, d] }) => {
         if (x < a || x > c || z < b || z > d || !contains(ring, x, z)) return false;
+        if (id === 1425)
+          return (
+            (x - ring[3][0]) * (ring[2][0] - ring[3][0]) + (z - ring[3][1]) * (ring[2][1] - ring[3][1]) >
+            59.5 * 97
+          );
         if (!room) return true;
         const [u, v] = relative(room, x, z);
         return !((Math.abs(u) < 10.5 && v > -7.2 && v < 7.23) || (Math.abs(u) < 1.28 && v >= 7.1));
@@ -405,6 +462,9 @@ export function campus(scene, data, lp, clearance) {
   }
   return {
     stream,
+    passage,
+    promenades,
+    gate,
     blocked,
     places,
     roads,

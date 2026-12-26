@@ -95,8 +95,6 @@ export function landmarks(scene, obstacles) {
     for (const xx of s < 0 ? [s * 6.34, 0] : [s * 6.34]) {
       box(navy, xx, 1.59, 0, 0.54, 3.18, 0.78);
       block(xx, 0, 0.54, 0.78);
-      for (const y of [0.27, 1.2, 2.414]) box(navy, xx, y, -1.397, 0.114, 0.09, 2.8);
-      block(xx, -1.45, 0.13, 2.8);
     }
     panel(x, 2.29, 0.815, 1.32, 1.32, 0, (g, w, h) => {
       g.strokeStyle = g.fillStyle = navy;

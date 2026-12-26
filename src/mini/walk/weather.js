@@ -124,7 +124,7 @@ export function weather(scene, low) {
           t * 2,
         );
       }
-    if (storm > 0.025) {
+    if (storm > 0.025 && !world.passage.at(x, z)?.covered) {
       drops.material.opacity = 0.37 * storm;
       rings.material.opacity = 0.46 * storm;
       wet.material.opacity = 0.27 * storm;
@@ -135,7 +135,20 @@ export function weather(scene, low) {
         const u = x + ((i * 13.547 + 10000 * 36 - x + t * 2.05) % 36) - 18,
           v = z + ((i * 23.3801 + 10000 * 36 - z) % 36) - 18;
         const y = 14 - ((i * 9.317 + t * 17) % 14);
-        if (y > 5.58 || !inside(u, v)) drops.part(m, '#c9eaff', u, y, v, 0.012, 0.55, 0.012, 0, 0, 0.13);
+        if (y > 5.58 || !inside(u, v))
+          drops.part(
+            m,
+            '#c9eaff',
+            u,
+            y + (world.passage.at(u, v)?.floor ?? 0),
+            v,
+            0.012,
+            0.55,
+            0.012,
+            0,
+            0,
+            0.13,
+          );
         if (i < 142) {
           const f = (t * 1.84 + i * 0.727) % 1,
             px = Math.floor(x / 8) * 8 + Math.sin(i * 14.7) * 15,
