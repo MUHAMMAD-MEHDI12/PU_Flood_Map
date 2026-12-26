@@ -15,6 +15,8 @@ const icons = {
   pause: 'M8 5v14M16 5v14',
   play: 'M6 4l13 8-13 8z',
   map: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
+  cycle:
+    'M9 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 16l5-8 3 8H5m8 0 4-8H9m10 8L16 4h-3M7 5h4',
   ride: 'M7 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM22 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM7 18h6l5-6m1.5 6L16 4h-4',
   walk: 'M12 4a1.5 1.5 0 1 1 3 0 1.5 1.5 0 1 1-3 0M7 12l1-3 5-2 2 4 4 1M13 7l-2 7 4 3 1 5M11 14l-2 4-4 3',
   gate: 'M3 20V5h18v15m-15 0V9h12v11M2 5h20M10 3h4',
@@ -39,7 +41,7 @@ function Icon({ name }) {
     </svg>
   );
 }
-export default function Walk({ mini, leave, audio }) {
+export default function Walk({ mini, leave, audio, startCycling }) {
   const canvas = useRef(),
     map = useRef(),
     marker = useRef(),
@@ -53,12 +55,15 @@ export default function Walk({ mini, leave, audio }) {
   const { ride, rain, paused, room, area, view } = state;
   function toggle() {
     if (!audio.paused) audio.pause();
-    else audio.play().catch(() => sound(false));
+    else {
+      if (!audio.src) audio.src = asset('data/mini/breeze.mp3');
+      audio.play().catch(() => sound(false));
+    }
   }
   useEffect(() => {
     let id = requestAnimationFrame(() => {
       try {
-        api.current = run(mini, canvas.current, map.current, marker.current, set, leave);
+        api.current = run(mini, canvas.current, map.current, marker.current, set, leave, startCycling);
       } catch (e) {
         console.error(e);
         fail(true);
@@ -131,6 +136,11 @@ export default function Walk({ mini, leave, audio }) {
           />
         </svg>
       </div>
+      {!error && (
+        <div className="walk-start" role="status">
+          Opening Gate 1…
+        </div>
+      )}
       <div className="walk-zoom" role="group" aria-label="Camera zoom">
         <button
           aria-label="Zoom in"
@@ -157,16 +167,15 @@ export default function Walk({ mini, leave, audio }) {
         </button>
       </div>
       <div className="walk-brand">
-        <strong>PU in Miniature</strong>
-        <small>QUAID-E-AZAM CAMPUS &nbsp; / &nbsp; LAHORE</small>
-        <span>
-          <Icon name="pin" />
-          {area}
-        </span>
+        <small>PU · QUAID-E-AZAM CAMPUS</small>
+        <strong>{area}</strong>
+        <em>
+          {ride === 'cycle' ? 'Cycling' : ride ? 'Scooter' : 'Walking'} · {state.speedKmh || 0} km/h
+        </em>
       </div>
       <div className="walk-actions">
         <button onClick={leave} title="Back to whole campus (Esc)">
-          <Icon name="map" /> Map
+          <Icon name="map" /> Exit
         </button>
         <button aria-pressed={rain} onClick={() => act('KeyR')} title="Toggle rain (R)">
           <Icon name="rain" /> Rain
@@ -215,16 +224,39 @@ export default function Walk({ mini, leave, audio }) {
       </div>
       <div className="walk-controls">
         {!room && (
-          <button onClick={() => act('KeyB')} aria-pressed={ride}>
-            <Icon name={ride ? 'walk' : 'ride'} />
-            {ride ? 'Walk' : 'Ride scooter'} <kbd>B</kbd>
-          </button>
+          <nav aria-label="Travel mode">
+            <button aria-pressed={!ride} title="Walk (F)" onClick={() => act('KeyF')}>
+              <Icon name="walk" />
+              Walk
+            </button>
+            <button
+              aria-pressed={ride === 'cycle'}
+              title="Cycle (B)"
+              onClick={() => act(ride === 'cycle' ? 'KeyF' : 'KeyB')}
+            >
+              <Icon name="cycle" />
+              Cycle
+            </button>
+            <button
+              aria-pressed={ride === 'scooter'}
+              title="Scooter (T)"
+              onClick={() => act(ride === 'scooter' ? 'KeyF' : 'KeyT')}
+            >
+              <Icon name="ride" />
+              Scooter
+            </button>
+          </nav>
         )}
         <div>
-          <kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> {ride ? 'Boost' : 'Run'} &nbsp; <kbd>V</kbd> Camera
+          <kbd>WASD</kbd> {ride === 'cycle' ? 'Steer' : 'Move'} &nbsp; <kbd>Shift</kbd>{' '}
+          {ride ? 'Faster' : 'Run'} &nbsp; <kbd>V</kbd> Camera
         </div>
         <div>Drag to look · Scroll to zoom · Double-click to move</div>
       </div>
+      <button className="walk-more" onClick={openMap}>
+        <Icon name="pin" />
+        Places
+      </button>
       <div
         className="walk-stick"
         onPointerDown={steer}
@@ -258,6 +290,17 @@ export default function Walk({ mini, leave, audio }) {
               <span style={{ left: point[0] * 100 + '%', top: point[1] * 100 + '%' }} />
             </div>
             <nav aria-label="Campus landmarks" className="walk-places">
+              {stops.map(([name], i) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    api.current.jump(i);
+                    closeMap();
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
               {views.map(([name], i) => (
                 <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
                   {name}

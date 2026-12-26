@@ -47,3 +47,30 @@ html, body { font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
 }
 .mini-cloud::after{transform:rotate(5deg) scale(-.85,.62) translate(-8%,-15%);opacity:.7}
 .mini-cloud:nth-child(even){opacity:.72;scale:-.8 .81}
+
+.pu-banner {
+  position:absolute; inset:clamp(14px,3.4vh,35px) 3vw auto;
+  display:flex;align-items:center;justify-content:space-between;pointer-events:none;
+  color:white;text-shadow:0 2px 10px #09262c66;
+}
+.pu-banner h1 {font: bold clamp(30px,3.6vw,55px)/1.1 Georgia,serif;letter-spacing:-.045em}
+.pu-name span {font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+.pu-name p {font-size:13px;letter-spacing:.025em;margin-top:4px}
+.pu-banner nav {display:flex;padding:5px;background:#073d3e;box-shadow:0 6px 20px #0d303a40;border-radius:32px;pointer-events:auto}
+.pu-banner button {display:flex;align-items:center;gap:8px;padding:12px 21px;border-radius:30px;font-size:15px;font-weight:650}
+.pu-banner button:last-child {color:#08373c;background:#ffdc93}
+.pu-banner button:hover {box-shadow:inset 0 0 0 2px white}
+.pu-banner svg {width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:650px){
+  .pu-banner{flex-direction:column;text-align:center;gap:12px}
+  .pu-banner button{font-size:14px;padding:9px 20px}
+  .pu-name span{font-size:9px}
+  .pu-name p{display:none}
+}
+@media(max-height:490px){
+  .pu-banner{flex-direction:row;top:8px}
+  .pu-name p,.pu-name span{display:none}
+  .pu-banner h1{font-size:23px}
+  .pu-banner button{font-size:12px;padding:7px 12px}
+}
+.pu-day .pu-name {color:#073452;text-shadow:0 1px 6px #d9f4ffb0}

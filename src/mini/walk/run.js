@@ -8,7 +8,7 @@ import { walkCamera, wrap } from './camera';
 import { route } from './navigation';
 
 const clamp = T.MathUtils.clamp;
-export function run(mini, canvas, map, marker, sync, leave) {
+export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   const low = mini.options.lowPower,
     scene = new T.Scene(),
     cam = new T.PerspectiveCamera(59, 1, 0.075, 410);
@@ -38,7 +38,10 @@ export function run(mini, canvas, map, marker, sync, leave) {
     phase = 0,
     vx = 0,
     vz = 0,
-    ride = false,
+    ride = startCycling ? 'cycle' : false,
+    distanceRidden = 0,
+    bank = 0,
+    speedKmh = 0,
     view = 0,
     rain = false,
     paused = false;
@@ -89,6 +92,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
   function info() {
     const state = {
       ride,
+      speedKmh,
       view,
       rain,
       paused,
@@ -124,7 +128,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
     follow = false;
     stick = [0, 0];
     drag = null;
-    vx = vz = 0;
+    vx = vz = bank = speedKmh = 0;
     path = [];
   }
   function jump(i) {
@@ -132,7 +136,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
     framing = null;
     [x, z, yaw] = stops[i].slice(1);
     heading = face = yaw;
-    pitch = i === 0 ? 0.105 : 0.13;
+    pitch = i === 0 ? (cam.aspect < 1 ? 0.07 : 0.077) : 0.13;
     view = 0;
     camera.reset();
     paused = false;
@@ -191,7 +195,11 @@ export function run(mini, canvas, map, marker, sync, leave) {
       clear();
     }
     if (!paused) {
-      if (k === 'KeyB' && !inside(x, z)) ride = !ride;
+      if (!inside(x, z)) {
+        if (k === 'KeyB') ride = ride === 'cycle' ? false : 'cycle';
+        if (k === 'KeyT') ride = ride === 'scooter' ? false : 'scooter';
+        if (k === 'KeyF') ride = false;
+      }
       if (k === 'KeyV') {
         view = camera.high ? 0 : (view + 1) % 3;
         camera.reset();
@@ -211,7 +219,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')) return;
     if (
-      !/^(Key[WASDVRBP]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(
+      !/^(Key[WASDVRBPTF]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(
         e.code,
       )
     )
@@ -222,6 +230,10 @@ export function run(mini, canvas, map, marker, sync, leave) {
   });
   on(window, 'keyup', (e) => keys.delete(e.code));
   on(window, 'blur', clear);
+  on(document, 'visibilitychange', () => {
+    clear();
+    last = performance.now();
+  });
   on(window, 'resize', resize);
   function zoomBy(by) {
     if (paused || overview) return;
@@ -367,7 +379,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
   }
   function tick(stamp) {
     raf = requestAnimationFrame(tick);
-    const delta = (stamp - last) / 1000,
+    const delta = Math.max(0, (stamp - last) / 1000),
       dt = Math.min(0.09, delta);
     last = stamp;
     if (document.hidden || overview) return;
@@ -395,11 +407,25 @@ export function run(mini, canvas, map, marker, sync, leave) {
       if (inputYaw === null || (forward && !steeringForward)) inputYaw = follow ? heading : yaw;
     } else inputYaw = null;
     steeringForward = forward;
+    // A bicycle steers around its heading. Walking retains camera-relative strafing.
+    const cycling = ride === 'cycle';
     const basis = inputYaw ?? yaw;
     let u = moving ? Math.cos(basis) * r - Math.sin(basis) * f : 0,
       v = moving ? -Math.sin(basis) * r - Math.cos(basis) * f : 0;
     const fast = down('ShiftLeft', 'ShiftRight');
-    let speed = ride ? (fast ? 13 : 7.2) : fast ? 5.55 : 2.92;
+    let speed = cycling ? (fast ? 9.4 : 5.8) : ride ? (fast ? 13 : 7.2) : fast ? 4.65 : 1.85;
+    if (cycling && moving) {
+      const steer = clamp(r, -1, 1);
+      const turn = steer * dt * (2.45 - Math.min(1.2, Math.hypot(vx, vz) * 0.145));
+      face -= turn;
+      heading = face;
+      follow = true;
+      const thrust = clamp(f, -0.34, 1);
+      u = -Math.sin(face) * thrust;
+      v = -Math.cos(face) * thrust;
+    }
+    const lean = cycling && moving ? -clamp(r, -1, 1) * Math.min(0.215, Math.hypot(vx, vz) * 0.037) : 0;
+    bank += (lean - bank) * (1 - Math.exp(-dt * 7));
     if (path.length) {
       u = path[0][0] - x;
       v = path[0][1] - z;
@@ -415,10 +441,11 @@ export function run(mini, canvas, map, marker, sync, leave) {
     }
     cursor.visible = path.length > 0;
     const mult = speed / Math.max(1, Math.hypot(u, v)),
-      ease = 1 - Math.exp(-dt * (ride ? 9 : 15));
+      ease = 1 - Math.exp(-dt * (cycling ? (moving ? 5 : 3.8) : ride ? 9 : 15));
     vx += (u * mult - vx) * ease;
     vz += (v * mult - vz) * ease;
     const vel = Math.hypot(vx, vz);
+    let travelled = 0;
     if (vel > 0.092) {
       const steps = Math.ceil((dt * vel) / 0.16);
       const oldX = x,
@@ -427,13 +454,19 @@ export function run(mini, canvas, map, marker, sync, leave) {
         if (!world.blocked(x + (vx * dt) / steps, z)) x += (vx * dt) / steps;
         if (!world.blocked(x, z + (vz * dt) / steps)) z += (vz * dt) / steps;
       }
-      if (Math.hypot(oldX - x, oldZ - z) < 0.0001) path = [];
-      else {
-        heading = Math.atan2(oldX - x, oldZ - z);
+      travelled = Math.hypot(oldX - x, oldZ - z);
+      if (travelled < 0.0001) {
+        path = [];
+        vx = vz = 0;
+      } else {
+        if (!cycling || path.length) heading = Math.atan2(oldX - x, oldZ - z);
         if ((moving || path.length) && !drag) follow = true;
-        phase += dt * Math.min(15, vel * 3.8);
+        if (cycling) distanceRidden += travelled * (f < 0 && !path.length ? -1 : 1);
+        phase += Math.min(dt * 15, travelled * 4.27);
       }
     }
+    const actualSpeed = travelled / Math.max(dt, 0.0001);
+    speedKmh = Math.round(actualSpeed * 3.6);
     face += wrap(heading - face) * (1 - Math.exp(-dt * 15));
     if (follow && !drag) {
       const diff = wrap(heading - yaw);
@@ -455,8 +488,18 @@ export function run(mini, canvas, map, marker, sync, leave) {
     const d = view === 1 ? 0 : base * (48 / base) ** (zoom / 3);
     const tilt = view === 2 ? (indoor ? 0.47 : 0.88) : pitch;
     const angle = T.MathUtils.lerp(tilt, Math.PI / 2, lift);
-    const dx = Math.sin(yaw) * Math.cos(angle),
-      dz = Math.cos(yaw) * Math.cos(angle);
+    // Frame the gate and the drivetrain together, then ease back behind
+    // the cyclist before the checkpoint. Steering always uses the true heading.
+    const offset =
+      cycling && view === 0
+        ? T.MathUtils.smoothstep(z, 4, 16) *
+          (1 - T.MathUtils.smoothstep(Math.abs(x), 3, 7)) *
+          (1 - T.MathUtils.smoothstep(Math.abs(wrap(yaw)), 0.01, 0.5)) *
+          (1 - lift)
+        : 0;
+    const armYaw = yaw - offset * (cam.aspect < 1 ? 0.185 : 0.38);
+    const dx = Math.sin(armYaw) * Math.cos(angle),
+      dz = Math.cos(armYaw) * Math.cos(angle);
     let range = d;
     for (let s = 0.24; s <= d && angle < 1.12; s += 0.235)
       if (world.blocked(x + dx * s, z + dz * s, true)) {
@@ -470,7 +513,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
           (1 - T.MathUtils.smoothstep(Math.hypot(x - framing[0], z - framing[1]), 1, 10)) *
           T.MathUtils.smoothstep(range, 2, 5)
         : 0;
-    const height = view === 1 ? 1.68 + (ride ? 0.21 : 0) : indoor ? 1.32 : 1.46 + rise;
+    const height = view === 1 ? (cycling ? 1.69 : ride ? 1.89 : 1.62) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
       clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 52),
@@ -493,11 +536,26 @@ export function run(mini, canvas, map, marker, sync, leave) {
         }
       }
     }
-    cam.rotation.set(-angle, yaw, 0, 'YXZ');
-    actors(x, z, face, phase, Math.min(1, vel / 2.6), ride, rain, time, dt, range < 0.88, cam.position);
+    cam.rotation.set(-angle, yaw - offset * (cam.aspect < 1 ? 0.142 : 0.204), 0, 'YXZ');
+    actors(
+      x,
+      z,
+      face,
+      phase,
+      Math.min(1, actualSpeed / 1.8),
+      ride,
+      rain,
+      time,
+      dt,
+      range < 0.88,
+      cam.position,
+      distanceRidden,
+      bank,
+    );
     sky(x, z, time, dt, rain, world, cam);
     gl.shadowMap.needsUpdate = frame % 3 === 1 || vel > 4;
     gl.render(scene, cam);
+    if (!canvas.dataset.ready) canvas.dataset.ready = 'true';
     if (frame % 4 === 1 || dt > 0.044) miniMap();
     info();
   }

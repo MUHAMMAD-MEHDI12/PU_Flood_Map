@@ -29,18 +29,22 @@ The site now shows the map only. The model code is still here (`scripts/run.ts`,
 
 ## Campus walk
 
-The opening aerial map is unchanged in scope. Select **Campus walk** for an
-interactive ground-level interpretation. Use WASD or the arrows, Shift to run
-or boost, B to switch between walking and a scooter, V to change camera,
-R to change the weather, P to pause and Esc to return to the map. Double-click
-a ground point for a short walk. The camera turns with your direction of travel on foot or on the
-scooter. Drag to look around. Use the mouse wheel, pinch or **+** and **−**
+Choose **Walk** or **Cycle** from the whole-campus map to start at Gate 1.
+Use the joystick on touchscreens or WASD / arrow keys on a keyboard. On a
+bicycle, W pedals forward, S backs up slowly, and A and D steer. Hold Shift
+for a faster pace. The speed display shows simulated movement in km/h.
+Switch between walking (F), cycling (B) and riding a scooter (T).
+The player dismounts automatically indoors.
+
+Press V to change camera, R to change the weather, P to pause and Esc to
+return to the map. Double-click a ground point for a short trip. The camera
+follows your direction of travel. Drag to look around. Use the mouse wheel, pinch or **+** and **−**
 to zoom. Press **0** or the framing button below the zoom controls to see
 the entire campus boundary and your direction arrow. Press again to return
-to the same spot. Select the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The café and administration
+to the same spot. Select **Places** or the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The café and administration
 interiors are illustrative fit-outs within the mapped footprints. Their doors
 and furniture are approximations. Other buildings are exterior models.
-The music button toggles the instrumental loop generated with OpenAI Sound.
+Sound starts off. The music button toggles the instrumental loop generated with OpenAI Sound.
 
 ## Campus signs and roadside trees
 

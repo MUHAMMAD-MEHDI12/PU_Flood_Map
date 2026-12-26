@@ -111,6 +111,29 @@ export function entrance(p, panel, sign, block) {
       });
     }
   }
+  // A marked crossing just outside the gate, with short approach bars.
+  for (let j = -5; j <= 5; j++) {
+    box('#f6f1df', j * 0.79, 0.055, 6.35, 0.43, 0.008, 2.35);
+  }
+  for (const side of [-1, 1]) {
+    box('#f6f1df', side * 2.32, 0.056, 6.35 - side * 1.99, 4.09, 0.01, 0.195);
+    // Low beds along the blue walls. Keep the gate and footpaths clear.
+    const x = side * 15.6;
+    block(x, 1.56, 9.3, 1.34);
+    box('#a56c4a', x, 0.178, 1.56, 9.3, 0.32, 1.34);
+    box('#eddec0', x, 0.341, 1.56, 9.38, 0.072, 1.43);
+    box('#60452c', x, 0.393, 1.56, 9.11, 0.041, 1.2);
+    for (let i = 0; i < 29; i++) {
+      const a = x - 4.32 + i * 0.308;
+      ball(i % 2 ? '#2d6138' : '#497831', a, 0.556, 1.43, 0.68, 0.56, 0.94);
+      for (let j = 0; j < 3; j++) {
+        const dx = 0.116 * Math.sin(i * 37 + j * 11),
+          z = 1.16 + j * 0.308;
+        const h = 0.78 + 0.156 * Math.sin(i * 9 + j * 22);
+        ball(['#e14c72', '#f89843', '#f3d170', '#de365b'][(i + j) % 4], a + dx, h, z, 0.208, 0.196, 0.232);
+      }
+    }
+  }
   // Narrow central island and two outlying inspection kiosks.
   for (const side of [-1, 0, 1]) {
     const x = side * 4.02;

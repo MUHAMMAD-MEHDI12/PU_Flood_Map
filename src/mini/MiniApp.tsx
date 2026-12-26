@@ -14,14 +14,16 @@ export default function MiniApp() {
   const mini = useRef<Mini | null>(null);
   const [loading, setLoading] = useState('Loading the campus…');
   const [night, setNight] = useState(false);
-  const [opt, setOpt] = useState({ tilt: true, traffic: true, birds: true, students: true });
+  const [opt, setOpt] = useState({ tilt: false, traffic: true, birds: true, students: true });
   const [walk, setWalk] = useState<HTMLAudioElement | null>(null);
-  function enter() {
+  const [startCycling, cycle] = useState(false);
+  function enter(onBike: boolean) {
     if (!mini.current || walk) return;
-    const audio = new Audio(asset('data/mini/breeze.mp3'));
+    cycle(onBike);
+    const audio = new Audio();
     audio.loop = true;
     audio.volume = 0.21;
-    void audio.play().catch(() => {});
+    // Sound is opt-in on both mobile and desktop.
     mini.current.walking = true;
     setWalk(audio);
   }
@@ -62,7 +64,7 @@ export default function MiniApp() {
   const Btn = ({ on, k, children }: { on: boolean; k: keyof typeof opt; children: React.ReactNode }) => (
     <button onClick={() => setOpt((o) => ({ ...o, [k]: !o[k] }))} className={`rounded-full border px-2.5 py-1 text-[11px] ${on ? 'border-sky-500 bg-sky-50 text-sky-800' : 'border-slate-300 bg-white/80 text-slate-600'}`}>{children}</button>
   );
-  const ink = night ? 'text-slate-100' : 'text-slate-900';
+
 
   return (
     <div className="fixed inset-0 select-none font-sans text-slate-800">
@@ -85,16 +87,21 @@ export default function MiniApp() {
       {loading && <div className="absolute inset-0 flex items-center justify-center bg-[#dfe8f0] text-sm text-slate-600">{loading}</div>}
 
       {!walk && <>
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1">
-        <div className={`text-[11px] font-semibold uppercase tracking-wider drop-shadow-sm ${night ? 'text-slate-300' : 'text-slate-600'}`}>University of the Punjab, Lahore</div>
-        <div className={`text-2xl font-black leading-none tracking-tight drop-shadow-sm ${ink}`}>PU in Miniature</div>
-        <div className={`mt-1 w-fit rounded px-2 py-0.5 text-[11px] font-medium shadow ${night ? 'bg-white/15 text-slate-100' : 'bg-white/80 text-slate-700'}`}>Illustrative 3D map – building heights, colours, lights, traffic, students and birds are not real</div>
-      </div>
-
-      {!loading && <button type="button" onClick={enter} className="absolute top-28 left-3 lg:top-4 lg:left-1/2 lg:-translate-x-1/2 flex items-center gap-2 rounded-full border border-white/50 bg-[#093e42] px-5 py-2.5 text-sm font-semibold text-white shadow-xl hover:bg-[#12625f]">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffda93" strokeWidth="2.1" strokeLinecap="round"><circle cx="14" cy="4" r="1.65"/><path d="M6 13l2-4 5-2 2 4 4 1M13 7l-2 7 4 3 1 5M11 14l-2 4-4 3"/></svg>
-        Campus walk
-      </button>}
+      <header className={night ? 'pu-banner' : 'pu-banner pu-day'}>
+        <div className="pu-name">
+          <span>University of the Punjab · Lahore</span>
+          <h1>PU in Miniature</h1>
+          <p>Quaid-e-Azam Campus</p>
+        </div>
+        {!loading && <nav aria-label="Enter campus">
+          <button type="button" onClick={() => enter(false)} aria-label="Campus walk">
+            <svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="1.65"/><path d="M6 13l2-4 5-2 2 4 4 1M13 7l-2 7 4 3 1 5M11 14l-2 4-4 3"/></svg>Walk
+          </button>
+          <button type="button" onClick={() => enter(true)} aria-label="Cycle around campus">
+            <svg viewBox="0 0 24 24"><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="M5 16l5-8 3 8H5m8 0 4-8H9m10 8L16 4h-3M7 5h4"/></svg>Cycle
+          </button>
+        </nav>}
+      </header>
       {panel ? (
         <div className="absolute bottom-3 left-3 right-3 mx-auto flex max-w-2xl flex-wrap items-center gap-1.5 rounded-2xl bg-white/85 px-3 py-2 shadow-xl backdrop-blur">
           <div className="flex overflow-hidden rounded-full border border-slate-300 text-[12px]">
@@ -108,19 +115,19 @@ export default function MiniApp() {
           <Btn on={opt.tilt} k="tilt">Tilt-shift</Btn>
           <button onClick={() => mini.current?.home()} className="ml-auto rounded-full border border-slate-400 px-2.5 py-1 text-[11px] font-medium">⌂ Whole campus</button>
           <button onClick={() => setPanel(false)} className="text-[11px] text-slate-400" aria-label="Hide controls">▾</button>
-          <div className="w-full text-[9px] leading-tight text-slate-500 sm:hidden">GEM-15, ESA WorldCover, Overture Maps (heights assumed), © OpenStreetMap</div>
+          <div className="w-full text-[9px] leading-tight text-slate-500 sm:hidden">Illustrative model · GEM-15, ESA WorldCover, Overture Maps, © OpenStreetMap</div>
         </div>
       ) : (
         <button onClick={() => setPanel(true)} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/85 px-3 py-1 text-[11px] shadow">▴ Controls</button>
       )}
 
-      <div className={`pointer-events-none absolute right-3 top-3 hidden max-w-[240px] lg:block text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
-        Ground: GEM-15, ESA WorldCover. Buildings: Overture Maps (heights assumed). Roads, canal and signs © OpenStreetMap contributors. Drag to move, scroll to zoom, right-drag to turn.
+      <div className={`pointer-events-none absolute right-5 bottom-4 hidden max-w-[170px] xl:block text-right text-[10px] leading-snug drop-shadow-sm ${night ? 'text-slate-400' : 'text-slate-600'}`}>
+        Illustrative heights and campus activity · GEM-15, ESA WorldCover, Overture Maps, © OpenStreetMap contributors.
       </div>
       </>}
       </div>
       {walk && mini.current && <Suspense fallback={<button onClick={leave} className="absolute inset-0 bg-slate-900/75 text-white">Opening campus walk… · Cancel</button>}>
-        <Walk mini={mini.current} leave={leave} audio={walk} />
+        <Walk startCycling={startCycling} mini={mini.current} leave={leave} audio={walk} />
       </Suspense>}
     </div>
   );

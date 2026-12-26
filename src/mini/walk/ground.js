@@ -29,7 +29,7 @@ export function campus(scene, data, lp, clearance) {
     places = landmarks(scene, obstacles),
     boundary = project(data.pu);
   const grass = texture(512, 512, (g, w) => {
-    g.fillStyle = '#86a84e';
+    g.fillStyle = '#799947';
     g.fillRect(0, 0, w, w);
     for (let i = 0; i < 44000; i++) {
       g.fillStyle = i % 2 ? '#49643033' : '#e3e49444';
@@ -134,6 +134,33 @@ export function campus(scene, data, lp, clearance) {
     trunk = batch(new T.CylinderGeometry(0.34, 0.59, 1, 7), 6000),
     leaf = batch(new T.IcosahedronGeometry(1, 0), 10000),
     road = batch(new T.BoxGeometry(), 9500, false);
+  // Smooth normals on nearby tree crowns. Mipmapped patches break up large
+  // faces at street level and blend away as the camera pulls back.
+  const canopy = leaf.geometry;
+  const positions = canopy.getAttribute('position');
+  const normals = canopy.getAttribute('normal');
+  for (let j = 0; j < positions.count; j++) {
+    normals.setXYZ(j, positions.getX(j), positions.getY(j), positions.getZ(j));
+  }
+  const foliage = texture(256, 256, (g, w) => {
+    g.fillStyle = '#cbc9c2';
+    g.fillRect(0, 0, w, w);
+    let seed = 7124;
+    function rand() {
+      seed = (Math.imul(1664525, seed) + 1013904223) | 0;
+      return (seed >>> 0) / 4294967296;
+    }
+    for (let j = 0; j < 4700; j++) {
+      const radius = 1.3 + rand() * 5.2;
+      g.fillStyle = ['#4d613077', '#fcffbdaf', '#fcffefa1', '#27453985'][j % 4];
+      g.beginPath();
+      g.ellipse(rand() * w, rand() * w, radius, radius * 0.51, rand() * 3.14, 0, 6.29);
+      g.fill();
+    }
+  });
+  foliage.wrapS = foliage.wrapT = T.RepeatWrapping;
+  foliage.repeat.set(4, 2);
+  leaf.material.map = foliage;
   const patch = batch(new T.CircleGeometry(0.5, 16), 3300, false);
   const curb = batch(new T.BoxGeometry(), 5500, false);
   const shade = batch(new T.CircleGeometry(0.5, 13), 4000, false);
@@ -228,7 +255,7 @@ export function campus(scene, data, lp, clearance) {
       const end = junction ? 5.2 : 0;
       const shift = Math.hypot(x, z - 18.4) < 1 ? end * 0.5 : -end * 0.5;
       road.part(m, '#cabfa8', 0, 0.009, l / 2, 2 * w + 4.3, 0.031, l + 0.5);
-      road.part(m, '#68696a', 0, 0.022, l / 2, 2 * w, 0.038, l + 0.38);
+      road.part(m, '#5c6267', 0, 0.022, l / 2, 2 * w, 0.038, l + 0.38);
       for (const s of [-1, 1]) {
         road.part(m, '#fff3c8', s * (w - 0.25), 0.044, l / 2 + shift, 0.114, 0.009, l - end);
         // Leave junctions open. Use separate instancing for the alternating kerbs.
@@ -249,7 +276,9 @@ export function campus(scene, data, lp, clearance) {
         } else if (!junction) road.part(m, '#d7cbb5', s * (w + 0.085), 0.026, l / 2, 0.17, 0.026, l);
       }
       if (!one && w >= 3)
-        for (let j = 2; j < l - 1; j += 6) road.part(m, '#fff8dd', 0, 0.045, j, 0.116, 0.008, 2.83);
+        for (let j = 2; j < l - 1; j += 6)
+          if (Math.abs(x + j * Math.sin(a)) > 1 || Math.abs(z + j * Math.cos(a) - 6.35) > 2.7)
+            road.part(m, '#fff8dd', 0, 0.045, j, 0.116, 0.008, 2.83);
     }
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
@@ -455,7 +484,7 @@ export function campus(scene, data, lp, clearance) {
       })
     )
       return true;
-    if (!cam && grove.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < (0.24 + 0.085 * r) ** 2)) return true;
+    if (grove.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < (0.24 + 0.085 * r) ** 2)) return true;
     return (
       water.some((r) => contains(r, x, z)) &&
       !paths.some((p) => {

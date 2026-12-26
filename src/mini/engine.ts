@@ -1083,7 +1083,9 @@ export class Mini {
       }
     }
     // leave room for the title (top) and the control bar (bottom)
-    return Math.min(2 / ((x1 - x0) * 1.08), 2 / ((y1 - y0) * 1.35));
+    const portrait = this.el.clientWidth < this.el.clientHeight;
+    const safeHeight = Math.max(0.42, 1 - (portrait ? 320 : 188) / Math.max(1, this.el.clientHeight));
+    return Math.min(0.94 / Math.max(-x0,x1), safeHeight / Math.max(-y0,y1));
   }
 
   dispose() {

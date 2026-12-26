@@ -1,3 +1,4 @@
+import { cycle } from './cycle';
 import { student, vehicle, painter } from './models';
 import { bearing, local } from './ground';
 import { TrafficSim } from '../traffic';
@@ -63,7 +64,7 @@ export function life(scene, data, world, low) {
       student(p, 3, a * 9, old === world.gate.open ? 0 : 0.84, 'guard');
     }
   }
-  return function draw(x, z, yaw, phase, pace, ride, rain, t, dt, hide, eye) {
+  return function draw(x, z, yaw, phase, pace, ride, rain, t, dt, hide, eye, distance, bank) {
     // Keep passers-by from filling the view directly behind the player.
     const tooClose = (u, v) => Math.hypot(u - eye.x, v - eye.z) < 1.5 && eye.y < 3.2;
     p.reset();
@@ -71,7 +72,12 @@ export function life(scene, data, world, low) {
     if (Math.abs(x) < 110 && Math.abs(z) < 115) security(x, z, t, dt);
     if (!hide) {
       p.place(x, z, yaw, 0.061 + (path?.floor ?? 0));
-      student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
+      if (ride === 'cycle') {
+        p.base.rotation.order = 'YXZ';
+        p.base.rotation.z = bank;
+        p.base.updateMatrix();
+        cycle(p, distance);
+      } else student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
     }
     if (x < -112 && x > -487 && z < -145 && z > -360) world.places.draw(p, t);
     if (Math.abs(x) < 114 && z < 99 && z > -211) {
@@ -101,7 +107,13 @@ export function life(scene, data, world, low) {
         o.z += dz * dt;
         const speed = Math.hypot(dx, dz);
         o.phase += dt * (play ? 5 : Math.min(13, speed * 5.84));
-        if (tooClose(o.x, o.z) || Math.hypot(o.x - x, o.z - z) > (low ? 40 : 68)) continue;
+        if (
+          tooClose(o.x, o.z) ||
+          Math.hypot(x - o.x, z - o.z) < 0.82 ||
+          world.blocked(o.x, o.z) ||
+          Math.hypot(o.x - x, o.z - z) > (low ? 40 : 68)
+        )
+          continue;
         p.place(o.x, o.z, play ? t * 1.38 : Math.atan2(-dx, -dz), 0.055, 0.89 + (o.id % 5) * 0.029);
         student(p, o.id, o.phase, Math.min(1, speed * 0.712), mode, rain && (!run || speed < 0.2));
       }
@@ -126,6 +138,21 @@ export function life(scene, data, world, low) {
         p.place(a.lane, a.z, a.s > 0 ? Math.PI : 0, 0.047, scale);
         vehicle(p, a.type, a.c, yielding);
       }
+    }
+    // Two-way student cycle traffic keeps left, away from the checkpoint islands.
+    for (const s of [-1, 1]) {
+      const u = -s * 3.46,
+        v = -27 + s * (21 - ((t * 3.5 + (s > 0 ? 12 : 0)) % 42));
+      const size = Math.min(1, (-v - 6) / 4, (48 + v) / 4);
+      if (
+        (Math.abs(x - u) < 1.05 && Math.abs(z - v) < 2.2) ||
+        tooClose(u, v) ||
+        Math.hypot(x - u, z - v) > 55 ||
+        world.blocked(u, v)
+      )
+        continue;
+      p.place(u, v, s > 0 ? 0 : Math.PI, 0.052, Math.max(0.001, size * 0.96));
+      cycle(p, t * 3.5);
     }
     for (const { start, dir, width, covered } of world.promenades) {
       if (Math.hypot(x - start.x, z - start.z) > width + 54) continue;

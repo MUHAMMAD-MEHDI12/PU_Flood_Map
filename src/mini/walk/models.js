@@ -28,8 +28,18 @@ export function painter(scene, dynamic = false) {
   const disc = add('disc', new T.CircleGeometry(0.5, 18), dynamic ? 320 : 800, false);
   const shade = add('shade', new T.CircleGeometry(0.5, 16), 300, false);
   Object.assign(packs.shade.material, { transparent: true, opacity: 0.25, depthWrite: false });
+  const wheels = dynamic
+    ? {
+        tyre: add('tyre', new T.TorusGeometry(0.326, 0.024, 8, 44), 20),
+        rim: add('rim', new T.TorusGeometry(0.301, 0.009, 6, 44), 20),
+      }
+    : {};
   const reset = () => Object.values(packs).forEach((p) => (p.count = 0));
-  const finish = () => Object.values(packs).forEach((p) => p.finish());
+  const finish = () =>
+    Object.values(packs).forEach((p) => {
+      p.count = Math.min(p.count, p.instanceMatrix.count);
+      p.finish();
+    });
   // Join endpoints with the local Y axis of a limb.
   function link(c, a, b, d, shape = soft) {
     const [x, y, z] = b.map((v, i) => v - a[i]),
@@ -47,7 +57,7 @@ export function painter(scene, dynamic = false) {
       -Math.asin(x / l),
     );
   }
-  return { place, box, soft, ball, rod, disc, cap, shade, link, finish, reset, base, packs };
+  return { ...wheels, place, box, soft, ball, rod, disc, cap, shade, link, finish, reset, base, packs };
 }
 const dark = '#172337',
   snow = '#fff7e8',
