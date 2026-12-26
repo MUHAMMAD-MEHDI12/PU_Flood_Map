@@ -41,9 +41,11 @@ return to the map. Double-click a ground point for a short trip. The camera
 follows your direction of travel. Drag to look around. Use the mouse wheel, pinch or **+** and **−**
 to zoom. Press **0** or the framing button below the zoom controls to see
 the entire campus boundary and your direction arrow. Press again to return
-to the same spot. Select **Places** or the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. The café and administration
-interiors are illustrative fit-outs within the mapped footprints. Their doors
-and furniture are approximations. Other buildings are exterior models.
+to the same spot. Select **Places** or the circular minimap to jump to a location across campus. Touch devices have a joystick, drag and double-tap. Visit History, Political Science, CHEP or Undergraduate Studies to enter a
+**Classroom** or **Office**. Choose **Dining hall** at Main Cafeteria. Walk
+through the doors or use the room shortcuts, then select **Outside** to
+return to the street. The interiors, including Administration, are illustrative
+and do not represent surveyed floor plans. Other buildings are exterior models.
 Sound starts off. The music button toggles the instrumental loop generated with OpenAI Sound.
 
 ## Campus signs and roadside trees
@@ -98,3 +100,7 @@ brick wing represents the Institute of Education and Research. Main Cafeteria
 and Habib Bank use OSM ways 352383728 and 352383718. History & Pakistan
 Studies and Political Science share a mapped block. Their order follows the
 campus references, with approximate door positions along the street.
+Select **Department avenue** for a view along the median. The CHEP footprint
+opposite Undergraduate Studies is estimated from the guide map. Photo
+references informed the brick bays, open galleries and canopy. Main Cafeteria
+and Habib Bank each use one single-storey shell, omitting overlapping outlines.

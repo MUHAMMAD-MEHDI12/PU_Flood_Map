@@ -566,3 +566,41 @@
     top: 59%;
   }
 }
+.walk-rooms {
+  display: flex;
+  gap: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 132px;
+}
+.walk .walk-rooms button {
+  font-size: 13px;
+  padding: 0 15px;
+  min-height: 38px;
+}
+@media (max-width: 810px), (pointer: coarse) {
+  .walk-rooms {
+    bottom: 94px;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+  .walk .walk-rooms button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
+@media (min-width: 601px) and (pointer: coarse) {
+  .walk-rooms {
+    bottom: 88px;
+    right: 143px;
+  }
+}
+@media (max-height: 450px) {
+  .walk-rooms {
+    bottom: 15px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}

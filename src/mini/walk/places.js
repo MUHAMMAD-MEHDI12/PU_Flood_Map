@@ -1,13 +1,15 @@
+import { classroomAt, fitTeaching } from './teaching';
 import { entrance } from './entrance';
 import * as T from 'three';
 import { painter, student, scooter } from './models';
 // Interior fit-outs sit within the existing Overture shells, in the Gate 1 frame.
 // u is measured across a room, v toward the public side of its facade.
 export const rooms = [
-  { name: 'Café', x: -398.7, z: -237.5, angle: Math.PI / 2, ids: [1317, 1341], wall: 4 },
+  { name: 'Main Cafeteria', x: -398.7, z: -237.5, angle: Math.PI / 2, ids: [1317, 1341], wall: 4 },
   { name: 'Administration Block', x: -205, z: -268, angle: 0, ids: [1313], wall: 16 },
 ];
 export const roomAt = (x, z) =>
+  classroomAt(x, z) ||
   rooms.find((r) => {
     const [u, v] = relative(r, x, z);
     return Math.abs(u) < 10.55 && v > -7.25 && v < 8.55;
@@ -53,9 +55,10 @@ export function landmarks(scene, obstacles) {
     m.position.set(x, y, z);
     m.rotation.y = a;
     scene.add(m);
+    return m;
   }
   function sign(x, y, z, w, h, a, label, bg, fg = cream) {
-    panel(x, y, z, w, h, a, (g, W, H) => {
+    return panel(x, y, z, w, h, a, (g, W, H) => {
       if (bg) {
         g.fillStyle = bg;
         g.fillRect(0, 0, W, H);
@@ -207,6 +210,22 @@ export function landmarks(scene, obstacles) {
     rod('#fbebcb', 0.417, 0.946, 0.27, 0.149, 0.23, 0.149);
     rod('#62361c', 0.417, 1.065, 0.27, 0.132, 0.01, 0.132);
     people.push({ x, z: z + 0.82, id, mode: activity, outside });
+    if (activity === 'eat') {
+      people.push({ x, z: z - 0.82, id: id + 5, mode: 'eat', yaw: Math.PI });
+      rod(cream, 0, 0.852, -0.25, 0.411, 0.038, 0.411);
+      for (let a = 0; a < 5; a++)
+        ball(
+          a % 2 ? '#d98733' : '#f6b449',
+          0.116 * Math.sin(a * 1.26),
+          0.908,
+          -0.249 + 0.108 * Math.cos(a * 1.26),
+          0.142,
+          0.105,
+          0.126,
+        );
+      rod('#c75938', -0.4, 0.95, -0.24, 0.161, 0.208, 0.161);
+      rod('#643821', -0.4, 1.057, -0.24, 0.141, 0.01, 0.141);
+    }
     if (outside) {
       rod(wood, -0.65, 1.45, 0, 0.066, 2.8, 0.066);
       cap(id % 2 ? '#c56540' : teal, -0.65, 2.94, 0, 3.98, 0.861, 3.98);
@@ -290,7 +309,7 @@ export function landmarks(scene, obstacles) {
     }
     for (let k = -10; k < 11; k += 1.5) box('#dac9ac', k, 0.074, 0, 0.014, 0.003, 14.7);
     for (let k = -7; k < 8; k += 1.5) box('#dac9ac', 0, 0.074, k, 21.3, 0.003, 0.014);
-    const light = new T.PointLight('#ffdbaf', 39, 17, 1.57);
+    const light = new T.PointLight('#ffdfb6', 17, 17, 1.57);
     light.position.set(x, 4.2, z);
     scene.add(light);
     barrier(0, -5.51, 17, 1.65);
@@ -325,7 +344,7 @@ export function landmarks(scene, obstacles) {
     }
     for (const n of [-8, -4, 4, 8])
       for (const v of [-1, 3.6]) {
-        table(...fit(r, n, v), i ? 'type' : v === -1 ? 'eat' : 'read', false, Math.abs(n + 18) + i);
+        table(...fit(r, n, v), i ? 'type' : 'eat', false, Math.abs(n + 18) + i);
       }
   }
   for (const [j, z] of [-244, -230].entries())
@@ -345,13 +364,16 @@ export function landmarks(scene, obstacles) {
       block(x + 0.27 * s, z, 0.54, 2.64);
     }
   }
+  const drawTeaching = fitTeaching(scene, sign);
   p.finish();
   return {
     trees,
     racks,
-    draw(q, t) {
+    draw(q, t, px, pz) {
+      drawTeaching(q, t, px, pz);
       for (const { x, z, id, mode, yaw = 0 } of people) {
-        q.place(x, z, yaw, 0.061);
+        if (Math.hypot(x - px, z - pz) > 40) continue;
+        q.place(x, z, yaw, 0.079);
         student(q, id, 2.12 * t + id, 0, mode);
       }
     },

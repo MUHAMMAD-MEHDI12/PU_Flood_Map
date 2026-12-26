@@ -1,3 +1,4 @@
+import { classroomAt, teaching } from './teaching';
 import { views } from '../landmarks';
 import * as T from 'three';
 import { campus, bearing, local, grid, contains } from './ground';
@@ -90,13 +91,18 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
   function info() {
+    const location = area(),
+      school = teaching.find((r) => r.name === location);
     const state = {
+      academic: !!school,
+      dining: location === 'Main Cafeteria',
+      section: school && inside(x, z) ? (school.uv(x, z)[0] > 5.48 ? 'Office' : 'Classroom') : '',
       ride,
       speedKmh,
       view,
       rain,
       paused,
-      area: area(),
+      area: location,
       room: inside(x, z),
       high: camera.high,
       full: camera.full,
@@ -172,11 +178,15 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
           ? 0.16
           : focus[0].includes('underpass')
             ? 0.13
-            : focus[0] === 'Jamia Masjid'
-              ? -0.125
-              : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
-                ? -0.041
-                : 0.038;
+            : focus[0] === 'Undergraduate Studies'
+              ? -0.066
+              : focus[0] === 'CHEP'
+                ? -0.035
+                : focus[0] === 'Jamia Masjid'
+                  ? -0.125
+                  : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
+                    ? -0.041
+                    : 0.038;
         overview = false;
         info();
         return true;
@@ -184,6 +194,42 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     }
     world.stream(x, z);
     return false;
+  }
+  function visit(i) {
+    const [, e, n] = views[i];
+    return travel(e / (mini.cx * 2), -n / (mini.cz * 2), lookouts[i]);
+  }
+  // Quick access and physical doors use identical coordinates.
+  function visitRoom(which) {
+    if (overview || paused) return;
+    const name = area(),
+      school = teaching.find((r) => r.name === name);
+    if (which === 'Outside') {
+      const i = views.findIndex(([label]) => label === name);
+      if (i >= 0) {
+        clear();
+        visit(i);
+      }
+      return;
+    }
+    if (!school && name !== 'Main Cafeteria') return;
+    clear();
+    framing = null;
+    if (school) {
+      [x, z] = which === 'Office' ? school.point(6.72, -2.4) : school.point(-0.37, -0.95);
+      yaw = school.angle - (which === 'Office' ? 0.245 : 0);
+    } else {
+      x = -394.8;
+      z = -237.5;
+      yaw = Math.PI / 2 - 0.78;
+    }
+    face = heading = yaw;
+    pitch = which === 'Dining hall' ? 0.097 : which === 'Classroom' ? 0.092 : 0.063;
+    view = 1;
+    ride = false;
+    camera.reset();
+    world.stream(x, z);
+    info();
   }
   function action(k) {
     if (k === 'Escape') {
@@ -516,7 +562,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const height = view === 1 ? (cycling ? 1.69 : ride ? 1.89 : 1.62) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
-      clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 52),
+      clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) ? 3.48 : 4.81) : 52),
       z + range * dz,
     );
     const pathLevel = world.passage.at(x, z);
@@ -564,14 +610,12 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   raf = requestAnimationFrame(tick);
   return {
     action,
+    visitRoom,
     zoomBy,
     jump,
     locate,
     travel,
-    visit(i) {
-      const [, e, n] = views[i];
-      return travel(e / (mini.cx * 2), -n / (mini.cz * 2), lookouts[i]);
-    },
+    visit,
     closeMap: () => (overview = false),
     stick: (a, b) => (stick = [a, b]),
     dispose() {

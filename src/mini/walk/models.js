@@ -3,11 +3,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { Pieces } from '../students';
 
 // A single instanced draw per primitive, including articulated crowds.
-export function painter(scene, dynamic = false) {
+export function painter(scene, dynamic = false, capacities = null) {
   const packs = {},
     base = new T.Object3D();
   const add = (name, geometry, n, shadow = true) => {
-    const p = (packs[name] = new Pieces(n, geometry));
+    const p = (packs[name] = new Pieces(capacities?.[name] ?? n, geometry));
     p.castShadow = shadow;
     p.receiveShadow = true;
     scene.add(p);
@@ -147,9 +147,24 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
       elbow[2] = -0.19;
       hand.splice(0, 3, s * 0.147, 0.845 + 0.02 * s * c, -0.49);
       if (mode === 'eat' && s === 1) {
-        hand[1] += 0.36 * (0.5 + 0.5 * c);
-        hand[2] += 0.28 * (0.5 + 0.5 * c);
+        const bite = (1 + c) * 0.5;
+        hand[1] += 0.3 * bite;
+        hand[2] += 0.243 * bite;
+        hand[0] *= 1 - 0.72 * bite;
+        elbow[1] += 0.144 * bite;
+        ball('#f5ae43', hand[0], hand[1] + 0.053, hand[2] - 0.015, 0.117, 0.096, 0.119);
       }
+    }
+    if (mode === 'read' && s === 1) {
+      hand[0] = 0.105 + 0.054 * c;
+      hand[1] = 0.888;
+      hand[2] = -0.549 + 0.02 * Math.cos(phase * 3);
+      p.rod('#214466', hand[0], hand[1] + 0.04, hand[2], 0.016, 0.188, 0.016, 0.39);
+    }
+    if (mode === 'lecture' && s === 1) {
+      elbow.splice(0, 3, 0.35, 1.16, -0.17);
+      hand.splice(0, 3, 0.47 + 0.07 * c, 1.38 + 0.204 * c, -0.36);
+      p.rod('#493427', hand[0], hand[1] + 0.24, hand[2], 0.024, 0.55, 0.024, 0, 0, -0.28);
     }
     if (guard && s === 1) {
       elbow.splice(0, 3, 0.29, 1.04, -0.18);
@@ -190,7 +205,7 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
     box('#e8b44c', 0, h + 0.018, -0.19, 0.116, 0.088, 0.02);
     box('#eac464', -0.12, h + 0.33, -0.173, 0.087, 0.094, 0.016);
     for (const side of [-1, 1]) box('#103327', side * 0.21, h + 0.489, 0, 0.105, 0.049, 0.23);
-  } else if (!seated) {
+  } else if (!seated && mode !== 'lecture' && mode !== 'staff') {
     const bag = hero ? '#eba141' : i % 2 ? '#8d4430' : '#2f425b';
     soft(bag, 0, h + 0.21, 0.225, 0.392, 0.485, 0.194);
     soft(bag, 0, h + 0.105, 0.335, 0.323, 0.168, 0.084);

@@ -1,3 +1,4 @@
+import { medianTrees } from './academic';
 import { architecture, openView, styleBuilding } from './landmarks';
 import { addFacadeSigns, clearOfSigns } from './facadeSigns';
 import { RoadClearance } from './roadClearance';
@@ -74,6 +75,7 @@ export class Mini {
     this.el = el;
     this.clearance = new RoadClearance(data.roads, HALF);
     const trees = data.trees.filter(([x, y, r]) => this.clearance.clear(x, y) && clearOfSigns(x, y, r) && openView(x, y, r));
+    medianTrees.forEach(([x, y], i) => trees.push([x, y, 4.2 + (i % 3) * .32, 6, 15.7 + (i % 4), i % 3]));
     this.data = { ...data, buildings: data.buildings.map(styleBuilding), trees };
     this.options.lowPower = lowPower;
     const { nx, ny, dx } = data.grid;
@@ -355,7 +357,8 @@ export class Mini {
     const wp: number[] = [], wn: number[] = [], wu: number[] = [], wc: number[] = [];
     const rp: number[] = [], rc: number[] = [];
     const col = new THREE.Color();
-    for (const b of this.data.buildings) {
+    for (const [id, b] of this.data.buildings.entries()) {
+      if (id === 1341 || id === 1340) continue; // duplicate cafeteria and bank shells
       const r = b.r;
       const n = r.length / 2;
       let base = Infinity;
@@ -374,7 +377,7 @@ export class Mini {
           trim.part(frame, '#ead5b4', 0, .14, 0, len+.26, .46, .36);
         }
         const nrm = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3(0, 1, 0)).normalize();
-        const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = b.h / 12.8;
+        const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = id === 1317 || id === 1316 ? .25 : id === 1445 ? .75 : id === 1442 ? .5 : b.h / 12.8;
         along += len;
         for (const [p, u, v] of [[A, u0, 0], [B, u1, 0], [C, u1, v1], [A, u0, 0], [C, u1, v1], [D, u0, v1]] as [THREE.Vector3, number, number][]) {
           wp.push(p.x, p.y, p.z); wn.push(nrm.x, nrm.y, nrm.z); wu.push(u, v); wc.push(col.r, col.g, col.b);
@@ -587,7 +590,8 @@ export class Mini {
       lamps.push({ x, y, z: this.H(x, y), h: 3.5, c: '#a89668', r: 7 });
     }
     // big buildings: flood lights at the corners of the footprint's box
-    for (const b of this.data.buildings) {
+    for (const [id, b] of this.data.buildings.entries()) {
+      if (id === 1341 || id === 1340) continue; // duplicate cafeteria and bank shells
       const r = b.r;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }

@@ -54,7 +54,7 @@ export function horizon(scene, buildings, roads, trees) {
   const greens = ['#427135', '#65883f', '#356347', '#53763e'];
   for (const tree of trees) {
     const [x, z, r, i] = tree,
-      h = 2.65 + 0.93 * r,
+      h = tree[4] || 2.65 + 0.93 * r,
       paint = greens[i % greens.length];
     const root = (x, z) => vertex(x, 0, z, '#614939');
     const stem = vertex(x, h, z, '#624732');

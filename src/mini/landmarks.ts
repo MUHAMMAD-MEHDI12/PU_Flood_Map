@@ -1,3 +1,4 @@
+import { avenue, departments } from './academic';
 import * as T from 'three';
 import type { SceneData } from './engine';
 import { Pieces } from './students';
@@ -11,6 +12,9 @@ export const views: [string, number, number, number, number][] = [
   ['Habib Bank', 4955.44, -1017.33, 4939.65, -1005.05],
   ['History', 4959.19, -1052.92, 4974.85, -1065.37],
   ['Political Science', 4921.6, -1100.2, 4937.25, -1112.65],
+  ['CHEP', 4839.34, -1158.6, 4846.58, -1143.41],
+  ['Undergraduate Studies', 4853.85, -1161.28, 4839.85, -1178.25],
+  ['Department avenue', 4977.8, -1047.1, 4910.5, -1127.7],
   ['IBA', 4182, -2118.6, 4166.4, -2134.2],
   ['Jamia Masjid', 4712, -1613, 4660, -1620.5],
   ['Examination Centre', 3698.7, -794.5, 3692.5, -819.84],
@@ -38,6 +42,12 @@ const halls = new Set([
   1603, 1617, 905, 1550, 1551, 1431, 1437,
 ]);
 const heights: Record<number, number> = {
+  1317: 5.68,
+  1341: 5.68,
+  1316: 5.36,
+  1340: 5.36,
+  1442: 9.1,
+  1445: 11.76,
   1472: 15.2,
   1333: 14.6,
   498: 5.1,
@@ -439,18 +449,129 @@ export function architecture(
     walkers(16, 4.2);
     finish();
   }
+  // Photo-based entrances. The central gap in each facade stays open for walking.
+  {
+    const a = shop(1442),
+      { wall, box, post, label, shrub, window, path, walkers, finish } = a;
+    wall(1);
+    const clay = '#a7533a',
+      lintel = '#bd7052';
+    for (const s of [-1, 1]) {
+      box(clay, s * 8.95, 4.5, 0.12, 14.72, 9, 0.31);
+      box('#ce8763', s * 8.95, 3.72, 0.33, 14.72, 0.12, 0.13);
+      box('#e2a885', s * 8.95, 5.18, 0.35, 14.72, 0.07, 0.09);
+    }
+    box(clay, 0, 6.26, 0.14, 3.3, 5.5, 0.33);
+    box('#613928', 0, 9.11, 0.38, 32.8, 0.2, 0.82);
+    // Dark recessed bays framed by red-brick piers.
+    for (const x of [-14, -10.8, -7.6, -4.4, 4.4, 7.6]) {
+      for (const y of [2.15, 6.39]) {
+        box('#582f26', x, y, 0.42, 2.19, 3.02, 0.24);
+        window(x, y, 1.45, 0.61);
+        box('#171f29', x, y + 0.86, 0.76, 1.51, 0.14, 0.18);
+      }
+      for (const s of [-1, 1]) box(clay, x + s * 1.27, 4.58, 0.87, 0.52, 8.98, 1.39);
+      box(lintel, x, 4.34, 0.82, 2.69, 1.14, 1.24);
+    }
+    box(clay, 12.88, 4.56, 0.98, 6.9, 9.06, 1.53);
+    for (const y of [2.04, 4.41, 5.37]) box('#ce8763', 12.88, y, 1.76, 6.91, 0.058, 0.034);
+    label('CHEP', 12.96, 7.1, 1.78, 5.71, 1.99, '', '#5f3326', true);
+    label('CHEP', 12.9, 7.17, 1.81, 5.71, 1.99, '', '#fff9e5', true);
+    box('#dfd5bf', 0, 3.56, 1.68, 5.95, 0.32, 3.78);
+    for (const s of [-1, 1]) post('#89412e', 2.63 * s, 1.78, 3, 0.32, 3.56);
+    label('Centre for High Energy Physics', 0, 4.18, 1.58, 7.3, 0.91, '#763b2b', '#fff9e4');
+    for (const s of [-1, 1]) {
+      box('#607635', s * 10, 0.26, 2.88, 12, 0.48, 1.86);
+      for (let j = 0; j < 11; j++) shrub(s * (4.6 + j * 1.07), 0.74 + 0.18 * Math.sin(j), 2.97, 1.41, 1.19);
+    }
+    path(5.6, 10, 5);
+    path(34, 2.2, 6.04);
+    walkers(14, 6.13);
+    finish();
+  }
+  {
+    const { wall, box, post, label, shrub, path, walkers, finish } = shop(1445);
+    wall(3);
+    const white = '#f1f0e9',
+      red = '#a9645c',
+      blue = '#1b69a1';
+    for (const s of [-1, 1]) box(white, s * 20, 5.88, 0.12, 36.8, 11.76, 0.34);
+    box(white, 0, 7.72, 0.18, 3.21, 8.08, 0.38);
+    for (let j = -7; j <= 7; j++) {
+      const x = j * 5.06;
+      for (let level = 0; level < 3; level++) {
+        if (!level && !j) continue;
+        const h = level * 3.92;
+        box('#515964', x, h + 2.05, 0.356, 4.58, 2.52, 0.12);
+        for (let k = -2; k <= 2; k++) box(white, x + k * 0.87, h + 2.05, 0.45, 0.058, 2.55, 0.08);
+        box(white, x, h + 2.8, 0.47, 4.69, 0.067, 0.08);
+        box(red, x, h + 0.44, 0.46, 4.81, 0.85, 0.24);
+        if (level) {
+          // Open red jali panels at the front of the two galleries.
+          for (let k = 0; k < 6; k++) box(red, x, h + 0.2 + k * 0.156, 2.59, 4.95, 0.08, 0.16);
+          for (let k = -11; k <= 11; k++) box(red, x + k * 0.206, h + 0.58, 2.59, 0.077, 0.89, 0.155);
+          box(white, x, h + 1.08, 2.59, 5.07, 0.145, 0.28);
+        }
+      }
+      box(white, x - 2.53, 5.98, 2.58, 0.26, 11.96, 0.32);
+    }
+    box(white, 37.95, 5.98, 2.58, 0.26, 11.96, 0.32);
+    for (const y of [3.92, 7.84, 11.76]) box(white, 0, y, 1.45, 76.2, 0.34, 3.06);
+    box(white, 0, 3.89, 5.15, 13.6, 0.53, 7.24);
+    box('#bbbeb9', 0, 3.58, 5.1, 13.05, 0.16, 6.85);
+    for (const s of [-1, 1]) {
+      box(white, s * 5.67, 1.93, 7.89, 0.84, 3.86, 0.84);
+      box(red, s * 5.67, 0.45, 7.89, 1.01, 0.87, 1.01);
+      box('#456a31', s * 20, 0.49, 5.21, 24, 0.92, 1.58);
+      for (let j = 0; j < 22; j++) shrub(s * (8.46 + j * 1.08), 1.04, 5.22, 1.47, 0.82);
+      box('#7f3431', s * 1.86, 1.83, 1, 0.49, 3.66, 1.42);
+    }
+    label('CENTRE FOR UNDERGRADUATE STUDIES', 0, 11.88, 3.07, 22.3, 1.27, blue, '#ffffff', true);
+    // The blue signs in the reference face visitors arriving at the portico.
+    for (const x of [7.4, 10.87]) post('#747f82', x, 1.76, 8.21, 0.09, 3.52);
+    label('Centre for High|Energy Physics   →', 9.14, 3.49, 8.28, 4.16, 1.2, blue, '#ffffff');
+    label('←   School of|Physical Sciences', 9.14, 2.21, 8.28, 4.16, 1.2, blue, '#ffffff');
+    path(10, 15, 7.5);
+    path(71, 2.49, 3.79);
+    walkers(32, 3.78);
+    finish();
+  }
+  {
+    // Planted traffic island between the History and Political Science lanes.
+    const { frame, box, post, label, finish } = shop(1453);
+    const [x, y] = avenue(0.5);
+    frame(x, y, -83.5 / 108.4, 69.1 / 108.4);
+    box('#729044', 0, 0.138, 0, 100, 0.26, 3.25);
+    for (const s of [-1, 1])
+      for (let j = 0; j < 100; j++)
+        box(j % 2 ? '#edb039' : '#303233', j - 49.5, 0.18, 1.57 * s, 1, 0.34, 0.23);
+    for (let j = 0; j < 100; j++) {
+      if (j % 6 === 0) continue;
+      for (const s of [-1, 1]) box(j % 3 ? '#507429' : '#658436', j - 49.5, 0.46, 1.03 * s, 1.05, 0.58, 0.68);
+    }
+    // Wayfinding on the right-hand approach from Political Science.
+    frame(4927, -1122, -0.7827, 0.6224);
+    for (const x of [-1.92, 1.92]) post('#747f82', x, 1.72, 0, 0.092, 3.44);
+    label('CHEP   →', 0, 3.51, 0.07, 4.64, 0.87, navy, '#ffffff');
+    label('Undergraduate Studies   →', 0, 2.55, 0.07, 4.64, 0.87, navy, '#ffffff');
+    finish();
+  }
   // The two departments occupy consecutive sections of the same street wall.
   // The portal centres are estimates from the guide map and campus photos.
   for (const history of [true, false]) {
     const { wall, box, label, shrub, post, path, walkers, finish } = shop(1453);
-    const length = wall(22, history ? 0.765 : 0.25);
+    const length = wall(22, departments[history ? 0 : 1].t);
     const start = history ? -0.235 * length : -0.25 * length;
     const end = history ? 0.265 * length : 0.25 * length;
     const tint = history ? '#e1dfd4' : '#e5cf9b',
       sign = history ? '#126081' : '#087ba4';
     const width = end - start,
       mid = (end + start) / 2;
-    box(tint, mid, 4.46, 0.34, width, 8.92, 0.41);
+    for (const edge of [start, end]) {
+      const jamb = Math.sign(edge) * 1.62;
+      box(tint, (edge + jamb) / 2, 4.46, 0.23, Math.abs(edge - jamb), 8.92, 0.63);
+    }
+    box(tint, 0, 6.2, 0.32, 3.26, 5.44, 0.54);
     box('#435054', mid, 6.15, 0.6, width, 3.6, 0.13);
     box('#615948', mid, 8.29, 0.6, width, 0.66, 0.16);
     box(tint, mid, 4.01, 1.12, width, 0.38, 1.72);
@@ -470,12 +591,15 @@ export function architecture(
       }
       if (j % 2 === 0) shrub(x, history ? 0.89 : 1.45, 2.17, 1.5, history ? 1.66 : 3.07);
     }
-    box('#403b32', 0, 1.99, 0.71, 7.74, 3.94, 0.22);
-    box('#6b857a', -1.76, 1.57, 0.84, 3.45, 3.07, 0.16);
+    for (const side of [-1, 1]) {
+      box('#324443', side * 2.68, 1.78, 0.71, 2.13, 3.5, 0.26);
+      box('#85a3a1', side * 2.68, 1.85, 0.87, 1.79, 2.85, 0.09);
+      box('#774529', side * 1.63, 1.78, 1.37, 0.13, 3.55, 1.73);
+    }
     for (const s of [-1, 1]) box(tint, s * 3.87, 2, 1.35, 0.34, 4, 2.37);
     if (history) {
-      for (let i = 0; i < 13; i++) box('#ad937a', 0.11 + i * 0.265, 0.11 + i * 0.22, 1.48, 0.292, 0.22, 0.99);
-      box('#392c26', 1.73, 2.2, 2, 4.52, 0.068, 0.075, 0, 0, 0.69);
+      for (let i = 0; i < 13; i++) box('#ad937a', 1.88 + i * 0.136, 0.11 + i * 0.22, 1.48, 0.292, 0.22, 0.99);
+      box('#392c26', 2.7, 2.2, 2, 3.34, 0.068, 0.075, 0, 0, 1.02);
       for (let j = -5; j <= 5; j++) {
         if (Math.abs(j) < 2) continue;
         post('#963a30', j * 0.71, 0.39, 3.79, 0.091, 0.77);
@@ -489,7 +613,6 @@ export function architecture(
         label('2', 9.59, 4.21 - i * 0.75, 4.34, 0.28, 0.28, '#fbd152', '#272519');
       });
     } else {
-      for (const s of [-1, 1]) box('#786144', s * 1.49, 1.66, 0.94, 2.89, 3.32, 0.2);
       box(sign, 0, 5.13, 2.11, 12.58, 2.17, 0.22);
       label('DEPARTMENT OF|POLITICAL SCIENCE', 0, 5.13, 2.24, 12.43, 2.06, sign, '#fffdf2', true);
     }

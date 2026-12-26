@@ -1,3 +1,5 @@
+import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
+import { departments, medianTrees } from '../academic';
 import { horizon } from './horizon';
 import { architecture, plainShell } from '../landmarks';
 import { crossings } from './underpass';
@@ -26,6 +28,7 @@ export function contains(r, x, z) {
 const polygon = (r) =>
   new T.ShapeGeometry(new T.Shape(r.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2);
 export function campus(scene, data, lp, clearance) {
+  prepareTeaching(data, local);
   const obstacles = [],
     places = landmarks(scene, obstacles),
     boundary = project(data.pu);
@@ -54,19 +57,21 @@ export function campus(scene, data, lp, clearance) {
     m.position.y = 0.016;
     scene.add(m);
   }
-  const buildings = data.buildings.map(({ r, h, c }, id) => {
-    const ring = project(r),
-      x = ring.map((a) => a[0]),
-      z = ring.map((a) => a[1]);
-    return {
-      ring,
-      id,
-      h,
-      c,
-      room: rooms.find((r) => r.ids.includes(id)),
-      bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
-    };
-  });
+  const buildings = data.buildings
+    .map(({ r, h, c }, id) => {
+      const ring = project(r),
+        x = ring.map((a) => a[0]),
+        z = ring.map((a) => a[1]);
+      return {
+        ring,
+        id,
+        h,
+        c,
+        room: rooms.find((r) => r.ids.includes(id)),
+        bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
+      };
+    })
+    .filter(({ id }) => id !== 1341 && id !== 1340);
   const signs = addFacadeSigns(scene, data, (x, y, h) => {
     const [u, v] = local(x, y);
     return new T.Vector3(u, h, v);
@@ -107,8 +112,9 @@ export function campus(scene, data, lp, clearance) {
       });
     }
   }
+  const medianStart = data.trees.length - medianTrees.length;
   const trees = data.trees
-    .map(([x, y, r], i) => [...local(x, y), Math.min(r, 5), i])
+    .map(([x, y, r], i) => [...local(x, y), Math.min(r, 5), i, i >= medianStart ? 11.2 + (i % 3) * 0.6 : 0])
     .filter(
       ([x, z]) =>
         !(Math.abs(x) < 9 && z > -119 && z < 15) &&
@@ -299,7 +305,8 @@ export function campus(scene, data, lp, clearance) {
           l = Math.hypot(x - u, z - v);
         if (l < 0.05) continue;
         const m = at((x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z));
-        // Only interrupt the mapped facade at the two doorways.
+        // Custom teaching facades already contain open entrances.
+        if (departments.some((d) => d.id === id && d.wall === i)) continue;
         if (room && i === room.wall) {
           const [a] = relative(room, x, z),
             [b] = relative(room, u, v);
@@ -323,7 +330,22 @@ export function campus(scene, data, lp, clearance) {
           continue;
         }
         if (plainShell(id)) {
-          bricks.part(m, id === 1472 || id === 1333 ? '#d6d1c4' : '#a75846', 0, h / 2, 0, 0.225, h, l + 0.09);
+          bricks.part(
+            m,
+            id === 1445 ? '#f1f0e9' : id === 1472 || id === 1333 ? '#d6d1c4' : '#a75846',
+            0,
+            h / 2,
+            0,
+            0.225,
+            h,
+            l + 0.09,
+          );
+          if (id === 1442 || id === 1445 || id === 1316) {
+            for (let y = 2; y < h - 1; y += 3.92)
+              for (let k = 1.86; k < l - 1; k += 3.6)
+                cube.part(m, '#354e5e', 0, y, k - l / 2, 0.282, 1.81, 1.64);
+            continue;
+          }
           if (id !== 638 && id !== 1333) cube.part(m, '#eee5d4', 0, h, 0, 0.44, 0.21, l + 0.18);
           if (
             ![1333, 638, 1472].includes(id) &&
@@ -340,10 +362,7 @@ export function campus(scene, data, lp, clearance) {
           }
           continue;
         }
-        if (id === 1453 && i === 22) {
-          cube.part(m, '#d7c9ae', 0, h / 2, 0, 0.22, h, l);
-          continue;
-        }
+
         const wall = c === 0 || c === 3 ? cube : bricks;
         wall.part(
           m,
@@ -372,9 +391,9 @@ export function campus(scene, data, lp, clearance) {
     }
     grove = trees.filter(([x, z]) => Math.hypot(x - X, z - Z) < radius);
     distant(blocks, paths, grove);
-    for (const [x, z, r, i] of grove) {
+    for (const [x, z, r, i, tall] of grove) {
       const m = at(x, z, i * 1.44),
-        h = 2.65 + r * 0.93;
+        h = tall || 2.65 + r * 0.93;
       const color = [
         '#4d7738',
         '#789044',
@@ -469,6 +488,8 @@ export function campus(scene, data, lp, clearance) {
       }
     }
     if (!contains(boundary, x, z)) return true;
+    const school = classroomAt(x, z);
+    if (school) return schoolCollision(school, x, z, cam);
     if (
       obstacles.some(
         ([a, b, c, d]) =>

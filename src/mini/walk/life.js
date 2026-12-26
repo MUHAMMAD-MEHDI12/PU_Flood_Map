@@ -79,7 +79,7 @@ export function life(scene, data, world, low) {
         cycle(p, distance);
       } else student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
     }
-    if (x < -112 && x > -487 && z < -145 && z > -360) world.places.draw(p, t);
+    world.places.draw(p, t, x, z);
     if (Math.abs(x) < 114 && z < 99 && z > -211) {
       for (const o of crowd) {
         const run = o.run && rain,

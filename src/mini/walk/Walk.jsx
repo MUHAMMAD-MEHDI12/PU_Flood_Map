@@ -218,10 +218,24 @@ export default function Walk({ mini, leave, audio, startCycling }) {
             }
           >
             <Icon name={['gate', 'cup', 'office'][i]} />
-            {i === 2 ? 'Admin' : name}
+            {i === 2 ? 'Admin' : i === 1 ? 'Cafeteria' : name}
           </button>
         ))}
       </div>
+      {(state.academic || state.dining) && !state.high && (
+        <nav className="walk-rooms" aria-label="Explore building">
+          {(state.dining ? (room ? [] : ['Dining hall']) : ['Classroom', 'Office']).map((label) => (
+            <button
+              key={label}
+              aria-pressed={state.section === label}
+              onClick={() => api.current.visitRoom(label)}
+            >
+              {label}
+            </button>
+          ))}
+          {room && <button onClick={() => api.current.visitRoom('Outside')}>Outside</button>}
+        </nav>
+      )}
       <div className="walk-controls">
         {!room && (
           <nav aria-label="Travel mode">
@@ -290,17 +304,20 @@ export default function Walk({ mini, leave, audio, startCycling }) {
               <span style={{ left: point[0] * 100 + '%', top: point[1] * 100 + '%' }} />
             </div>
             <nav aria-label="Campus landmarks" className="walk-places">
-              {stops.map(([name], i) => (
-                <button
-                  key={name}
-                  onClick={() => {
-                    api.current.jump(i);
-                    closeMap();
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
+              {stops.map(
+                ([name], i) =>
+                  i !== 1 && (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        api.current.jump(i);
+                        closeMap();
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ),
+              )}
               {views.map(([name], i) => (
                 <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
                   {name}
