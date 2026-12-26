@@ -202,7 +202,11 @@ export default function Walk({ mini, leave, audio }) {
           <button
             key={name}
             onClick={() => api.current?.jump(i)}
-            aria-current={area.toLowerCase().includes(name.toLowerCase()) ? 'location' : undefined}
+            aria-current={
+              area.toLowerCase().includes(name.toLowerCase()) || (i === 1 && area === 'Main Cafeteria')
+                ? 'location'
+                : undefined
+            }
           >
             <Icon name={['gate', 'cup', 'office'][i]} />
             {i === 2 ? 'Admin' : name}

@@ -88,3 +88,9 @@ block beyond IAS using MPPL on the [university guide map](https://pu.edu.pk/docu
 Verify this entrance before using it for directions. Landmark indices in
 `src/mini/landmarks.ts` refer to this scene version and must be rematched
 if the Overture extract is replaced.
+
+The Faisal Auditorium forecourt faces the flat blue elevation. The adjoining
+brick wing represents the Institute of Education and Research. Main Cafeteria
+and Habib Bank use OSM ways 352383728 and 352383718. History & Pakistan
+Studies and Political Science share a mapped block. Their order follows the
+campus references, with approximate door positions along the street.

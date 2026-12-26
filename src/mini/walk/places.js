@@ -263,7 +263,7 @@ export function landmarks(scene, obstacles) {
     box('#604e42', 0, 3.86, 8.27, 13.22, 0.2, 1.79);
     box(cream, 0, 4.59, 8.62, 13, 1.27, 0.29);
     const [frontX, frontZ] = fit(r, 0, 8.78);
-    sign(frontX, 4.59, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'CAMPUS CAFÉ', cream, navy);
+    sign(frontX, 4.59, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'MAIN CAFETERIA', cream, navy);
     box(teal, 0, 0.604, -5.51, 17, 1.1, 1.42);
     box(cream, 0, 1.16, -5.51, 17.27, 0.114, 1.52);
     // Timber panels and shelves along the service desk.

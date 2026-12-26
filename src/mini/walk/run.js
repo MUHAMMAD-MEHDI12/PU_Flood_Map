@@ -63,16 +63,27 @@ export function run(mini, canvas, map, marker, sync, leave) {
   let n = 0,
     elapsed = 0,
     steeringForward = false;
+  let framing = null;
   const lookouts = views.map(([name, e, n, u, v]) => [name, ...local(e, n), ...local(u, v)]);
+  // Prioritise the nearest entrance when several lookouts share a forecourt.
+  function nearby() {
+    let nearest = '',
+      best = 29;
+    for (const [name, a, b, u, v] of lookouts) {
+      const entrance = Math.hypot(x - u, z - v),
+        spawn = Math.hypot(x - a, z - b);
+      const d = spawn < 6 ? spawn : entrance;
+      if (d < best) {
+        nearest = name;
+        best = d;
+      }
+    }
+    return nearest;
+  }
   const area = () =>
     roomAt(x, z)?.name ||
+    (world.passage.at(x, z) ? 'PU underpass' : nearby()) ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
-    (world.passage.at(x, z)
-      ? 'PU underpass'
-      : lookouts.find(([, a, b]) => Math.hypot(a - x, b - z) < 8)?.[0] ||
-        lookouts.find(
-          ([, a, b, u, v]) => Math.min(Math.hypot(a - x, b - z), Math.hypot(u - x, v - z)) < 32,
-        )?.[0]) ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
   function info() {
@@ -118,6 +129,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
   }
   function jump(i) {
     clear();
+    framing = null;
     [x, z, yaw] = stops[i].slice(1);
     heading = face = yaw;
     pitch = i === 0 ? 0.105 : 0.13;
@@ -145,7 +157,11 @@ export function run(mini, canvas, map, marker, sync, leave) {
         if (world.blocked(X, Z)) continue;
         x = X;
         z = Z;
-        heading = face = yaw = focus ? Math.atan2(x - focus[3], z - focus[4]) : 0;
+        // On portrait displays keep the name on the rightmost blue bay in frame.
+        const target =
+          focus?.[0] === 'Faisal Auditorium' && cam.aspect < 1 ? local(5037.57, -1001.04) : focus?.slice(3);
+        heading = face = yaw = target ? Math.atan2(x - target[0], z - target[1]) : 0;
+        framing = focus?.[0] === 'Education & Research' ? [x, z] : null;
         view = 0;
         camera.reset();
         pitch = !focus
@@ -154,7 +170,7 @@ export function run(mini, canvas, map, marker, sync, leave) {
             ? 0.13
             : focus[0] === 'Jamia Masjid'
               ? -0.125
-              : focus[0] === 'Faisal Auditorium'
+              : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
                 ? -0.041
                 : 0.038;
         overview = false;
@@ -447,7 +463,14 @@ export function run(mini, canvas, map, marker, sync, leave) {
         range = Math.max(0, s - 0.35);
         break;
       }
-    const height = view === 1 ? 1.68 + (ride ? 0.21 : 0) : indoor ? 1.32 : 1.46;
+    // Keep the wide institute sign above the avatar, tapering the lift on departure.
+    const rise =
+      framing && view === 0
+        ? 0.51 *
+          (1 - T.MathUtils.smoothstep(Math.hypot(x - framing[0], z - framing[1]), 1, 10)) *
+          T.MathUtils.smoothstep(range, 2, 5)
+        : 0;
+    const height = view === 1 ? 1.68 + (ride ? 0.21 : 0) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
       clamp(height + range * Math.sin(angle), 0.54, indoor ? 4.81 : 52),

@@ -531,3 +531,17 @@
     min-height: 30px;
   }
 }
+@media (max-width: 400px) {
+  .walk-brand span {
+    max-width: 51vw;
+    line-height: 1.12;
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .walk-brand strong {
+    font-size: min(5.7vw, 22px);
+  }
+}
+.walk-atlas {
+  touch-action: pan-y;
+}

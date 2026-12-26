@@ -306,6 +306,10 @@ export function campus(scene, data, lp, clearance) {
           }
           continue;
         }
+        if (id === 1453 && i === 22) {
+          cube.part(m, '#d7c9ae', 0, h / 2, 0, 0.22, h, l);
+          continue;
+        }
         const wall = c === 0 || c === 3 ? cube : bricks;
         wall.part(
           m,
