@@ -1,3 +1,4 @@
+import { horizon } from './horizon';
 import { architecture, plainShell } from '../landmarks';
 import { crossings } from './underpass';
 import { addFacadeSigns } from '../facadeSigns';
@@ -37,9 +38,12 @@ export function campus(scene, data, lp, clearance) {
     }
   });
   grass.wrapS = grass.wrapT = T.RepeatWrapping;
-  grass.repeat.set(32, 32);
+  // The longest campus span in this frame is 5.57 km. Cover it even
+  // when the player is near a boundary, at the original 20 m texture scale.
+  const lawnWidth = 12000;
+  grass.repeat.set(lawnWidth / 20, lawnWidth / 20);
   const lawn = new T.Mesh(
-    new T.PlaneGeometry(640, 640, 32, 32).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(lawnWidth, lawnWidth, 120, 120).rotateX(-Math.PI / 2),
     new T.MeshLambertMaterial({ map: grass }),
   );
   lawn.receiveShadow = true;
@@ -225,6 +229,7 @@ export function campus(scene, data, lp, clearance) {
     blocks = [],
     paths = [],
     grove = [];
+  const distant = horizon(scene, buildings, roads, trees);
   const radius = lp ? 165 : 230;
   function stream(X, Z) {
     if (Math.hypot(X - lastX, Z - lastZ) < 43) return;
@@ -366,6 +371,7 @@ export function campus(scene, data, lp, clearance) {
       }
     }
     grove = trees.filter(([x, z]) => Math.hypot(x - X, z - Z) < radius);
+    distant(blocks, paths, grove);
     for (const [x, z, r, i] of grove) {
       const m = at(x, z, i * 1.44),
         h = 2.65 + r * 0.93;

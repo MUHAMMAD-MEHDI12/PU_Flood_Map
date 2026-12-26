@@ -11,7 +11,7 @@ const clamp = T.MathUtils.clamp;
 export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   const low = mini.options.lowPower,
     scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(59, 1, 0.075, 410);
+    cam = new T.PerspectiveCamera(59, 1, 0.18, Math.hypot(2 * mini.cx, 2 * mini.cz) + 100);
   const camera = walkCamera(mini, canvas, cam, marker);
   const gl = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = !low;

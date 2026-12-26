@@ -13,7 +13,8 @@ export function weather(scene, low) {
   sun.shadow.normalBias = 0.031;
   sun.shadow.bias = -0.00028;
   scene.add(sun, sun.target, sky);
-  scene.fog = new T.Fog('#e0eff6', 34, low ? 117 : 182);
+  // Keep the view clear in both weather modes. Rain and wet surfaces do not need distance fog.
+  scene.fog = null;
   const uniforms = { clock: { value: 0 }, storm: { value: 0 }, flash: { value: 0 } };
   const dome = new T.Mesh(
     new T.SphereGeometry(300, 32, 16),
@@ -32,16 +33,19 @@ export function weather(scene, low) {
    vec2 p=d.xz*2.08/(y+.085)+vec2(clock*.021,0.);
    float n=0.,a=.54;
    for(int i=0;i<6;i++){n+=noise(p)*a;p=mat2(1.6,-1.22,1.22,1.6)*p;a*=.51;}
-   vec3 fog=mix(vec3(.77,.87,.938),vec3(.255,.33,.419),storm);
+   vec3 horizon=mix(vec3(.34,.66,.97),vec3(.255,.33,.419),storm);
    vec3 air=mix(vec3(.064,.374,.811),vec3(.025,.045,.077),storm);
    vec3 cloud=mix(mix(vec3(.56,.715,.87),vec3(1.,.99,.96),smoothstep(.49,.72,n)),mix(vec3(.23,.274,.34),vec3(.019,.028,.055),smoothstep(.37,.75,n)),storm);
    vec3 col=mix(air,cloud,smoothstep(.48-storm*.3,.68-storm*.24,n));
-   col=mix(fog,col,1.-exp(-5.3*y));
+   col=mix(horizon,col,1.-exp(-6.2*y));
    gl_FragColor=vec4(col+flash*.42,1.);
    #include <colorspace_fragment>
   }`,
     }),
   );
+  // Draw the background before opaque objects, regardless of their distance.
+  dome.renderOrder = -1000;
+  dome.material.depthTest = false;
   scene.add(dome);
   const leaves = new Pieces(340, new T.OctahedronGeometry(0.5)),
     drops = new Pieces(low ? 535 : 1460, new T.BoxGeometry()),
@@ -63,8 +67,6 @@ export function weather(scene, low) {
     light = 0,
     near = [],
     last = -1;
-  const fogDay = new T.Color('#e0eff6'),
-    fogRain = new T.Color('#899bad');
   function draw(x, z, t, dt, rain, world, camera) {
     storm += ((rain ? 1 : 0) - storm) * (1 - Math.exp(-dt * 2.8));
     if (!rain) next = t + 3.2;
@@ -96,8 +98,6 @@ export function weather(scene, low) {
     sky.intensity = 1.81 - 0.37 * storm + light;
     sky.color.setRGB(1 - 0.29 * storm, 0.96 - 0.13 * storm, 1);
     sky.groundColor.setRGB(0.91 - 0.65 * storm, 0.78 - 0.44 * storm, 0.63 - 0.17 * storm);
-    scene.fog.color.copy(fogDay).lerp(fogRain, storm);
-    scene.fog.far = (low ? 117 : 181) - storm * 41;
     mirror(x, z, storm, camera);
     world.roadMat.color.setScalar(1 - 0.48 * storm);
     world.roadMat.specular.setScalar(0.034 + 0.45 * storm);
