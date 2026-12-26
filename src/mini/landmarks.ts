@@ -1,4 +1,4 @@
-import { avenue, departments } from './academic';
+import { avenue, departments, doorway } from './academic';
 import * as T from 'three';
 import type { SceneData } from './engine';
 import { Pieces } from './students';
@@ -12,22 +12,30 @@ export const views: [string, number, number, number, number][] = [
   ['Habib Bank', 4955.44, -1017.33, 4939.65, -1005.05],
   ['History', 4959.19, -1052.92, 4974.85, -1065.37],
   ['Political Science', 4921.6, -1100.2, 4937.25, -1112.65],
-  ['CHEP', 4839.34, -1158.6, 4846.58, -1143.41],
+  ['CHEP', 4782.8, -1148.8, 4767.2, -1141],
+  ['GeoScape Analytics Lab', 4128.4, -2222.1, 4115.98, -2209.05],
+  ['University bus', 4338.8, -2162.0, 4336.7, -2174.4],
+  ['Girls Cafeteria', 4828, -1152.7, 4840.2, -1138.1],
+  ['Biochemistry ≈', 4723.8, -1190.55, 4704.8, -1186.5],
   ['Undergraduate Studies', 4853.85, -1161.28, 4839.85, -1178.25],
   ['Department avenue', 4977.8, -1047.1, 4910.5, -1127.7],
-  ['IBA', 4182, -2118.6, 4166.4, -2134.2],
+  ['IBA', 4230, -2168.4, 4213.4, -2184.25],
   ['Jamia Masjid', 4712, -1613, 4660, -1620.5],
-  ['Examination Centre', 3698.7, -794.5, 3692.5, -819.84],
+  ['Examination Centre', 5044.4, -926.8, 5034.1, -939.95],
+  ['Examination Halls', 3698.7, -794.5, 3692.5, -819.84],
   ['Space Science', 3578, -2084, 3564.55, -2072.2],
   ['Agricultural Sciences ≈', 3968.85, -1888.55, 3954.65, -1902.63],
   ['Geography', 5061.7, -1213.62, 5049.78, -1204.54],
-  ['Sir Syed Hostel', 5107.9, -1651.3, 5118.05, -1638.9],
+  ['Sir Syed Hostel', 5075.3, -1475.98, 5067.05, -1486.05],
+  ['Quaid-e-Azam Hostel', 5107.9, -1651.3, 5118.05, -1638.9],
   ['Library underpass', 4879.8, -1480.6, 4922.4, -1516.75],
   ['South underpass', 4439.6, -2019.6, 4485.45, -2057.8],
   ['Hostel Road', 5141.5, -1706.6, 5158, -1689.3],
   ['Hostel corridor', 5096.65, -1623.99, 5116.78, -1640.45],
 ];
 export function openView(x: number, y: number, r: number) {
+  if (Math.hypot(x - 4966, y + 881) < 10) return false;
+  if (Math.hypot(x - 4336.7, y + 2174.4) < 12) return false;
   for (const [, a, b, u, v] of views) {
     const dx = u - a,
       dy = v - b,
@@ -38,15 +46,23 @@ export function openView(x: number, y: number, r: number) {
 }
 // OSM residential hall relations 16671568–81, 16671674–75 and named halls.
 const halls = new Set([
-  1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625, 1631, 1612, 1549, 881, 1039,
-  1603, 1617, 905, 1550, 1551, 1431, 1437,
+  1470, 1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625, 1631, 1612, 1549, 881,
+  1039, 1603, 1617, 905, 1550, 1551, 1431, 1437,
 ]);
 const heights: Record<number, number> = {
   1317: 5.68,
   1341: 5.68,
   1316: 5.36,
   1340: 5.36,
-  1442: 9.1,
+  1371: 9.1,
+  1442: 4.92,
+  1367: 6.4,
+  1319: 8.97,
+  1315: 6.5,
+  737: 5.9,
+  698: 5.6,
+  1556: 5.9,
+  1396: 5.3,
   1445: 11.76,
   1472: 15.2,
   1333: 14.6,
@@ -54,7 +70,7 @@ const heights: Record<number, number> = {
   638: 4.95,
   1425: 0.13,
   861: 8.4,
-  868: 8.4,
+  869: 8.4,
   290: 12.6,
   581: 11.7,
 };
@@ -449,11 +465,182 @@ export function architecture(
     walkers(16, 4.2);
     finish();
   }
+  // Small mosque locations follow the digitised polygons. The architecture is illustrative.
+  for (const [id, side, title] of [
+    [1315, 2, 'Masjid near Faisal Auditorium'],
+    [737, 2, 'Masjid PU'],
+    [698, 3, 'Jamia Masjid Ayesha Sidiqa'],
+    [1556, 2, 'Colony Masjid'],
+    [1396, 1, 'IQTM Masjid'],
+  ] as const) {
+    const { wall, box, label, pointed, post, lattice, path, finish, group } = shop(id);
+    const w = wall(side),
+      h = data.buildings[id].h;
+    const green = '#166054',
+      gold = '#c69e50';
+    box('#e8dcc1', 0, h / 2, 0.22, w, h, 0.6);
+    box(green, 0, h - 0.17, 0.54, w, 0.24, 0.19);
+    box(gold, 0, h - 0.39, 0.56, w, 0.085, 0.21);
+    const cols = w > 18 ? 2 : w > 11 ? 1 : 0;
+    for (let i = -cols; i <= cols; i++) {
+      const x = i * 3.73;
+      box('#183f40', x, 1.54, 0.61, 2.75, 3.07, 0.26);
+      if (i) lattice(x, 1.58, 0.81, 2.54, 2.8);
+      else for (const s of [-1, 1]) box('#91603b', s * 0.625, 1.35, 0.78, 1.19, 2.65, 0.14);
+      pointed(x, 0, 1, 3.22, 4.01, 0.46);
+    }
+    const span = Math.min(w - 0.4, Math.max(7, title.length * 0.38));
+    box(cream, 0, 4.44, 0.78, span + 0.35, 1.21, 0.88);
+    label(title, 0, 4.44, 1.252, span, 1, green, '#fff3d4');
+    path(3.6, 3, 1.5);
+    const radius = Math.min(3.22, w * 0.21);
+    const dome = new T.Mesh(
+      new T.SphereGeometry(radius, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.51),
+      new T.MeshLambertMaterial({ color: '#327866' }),
+    );
+    const a = doorway(data.buildings[id].r, side, 0.5);
+    const at = world(a.east - a.nx * radius * 1.38, a.north - a.ny * radius * 1.38, 0);
+    dome.position.copy(group.userData.anchor);
+    dome.position.x = at.x;
+    dome.position.z = at.z;
+    dome.position.y += h + 0.7;
+    group.add(dome);
+    post(cream, 0, h + 0.34, -radius * 1.38, radius * 2.09, 0.82);
+    post(gold, 0, h + radius + 1.05, -radius * 1.38, 0.105, 1.12);
+    const l = w * 0.45;
+    post(cream, l, h * 0.63, 0.39, 0.8, h * 1.26);
+    post(green, l, h * 1.26, 0.39, 1.13, 0.34);
+    post(cream, l, h * 1.26 + 0.55, 0.39, 0.62, 0.88);
+    post(gold, l, h * 1.26 + 1.18, 0.39, 0.14, 0.6);
+    finish();
+  }
+  {
+    // A point sign avoids reclassifying the adjacent Mathematics block.
+    const { frame, label, post, finish } = shop(1460);
+    frame(5039.71, -1295.02, 0.7071, -0.7071);
+    for (const s of [-1, 1]) post('#625849', s * 1.46, 1.43, 0, 0.084, 2.86);
+    label('Math Department|Masjid', 0, 2.63, 0.058, 3.6, 1.16, '#166054', '#fff5d1');
+    finish();
+  }
+  // User-confirmed Examination Centre. Keep the former Information Cell outline
+  // separate from the much larger Examination Halls off Wahdat Road.
+  {
+    const { wall, box, label, path, post, shrub, walkers, finish } = shop(1319);
+    const beige = '#ffebc8',
+      coral = '#d86650',
+      trim = '#ffc3a2',
+      blue = '#153a53';
+    for (let side = 0; side < 4; side++) {
+      const len = wall(side);
+      box(beige, 0, 4.48, 0.11, len + 0.28, 8.96, 0.32);
+      box('#a44231', 0, 9.02, 0.15, len + 0.39, 0.14, 0.49);
+      for (let j = 0; j < 20; j++) box('#754131', (j - 9.5) * 0.547, 8.56, 0.28, 0.106, 0.235, 0.09);
+      for (let k = -2; k <= 2; k++) {
+        if (side === 3 && !k) continue;
+        for (let f = 0; f < 3; f++) {
+          const x = k * 2.25,
+            y = f * 2.65 + 1.54;
+          box('#132b36', x, y, 0.306, 1.46, 1.6, 0.12);
+          for (const s of [-1, 1]) box(blue, x + s * 0.337, y, 0.38, 0.623, 1.51, 0.051);
+          box('#406780', x, y + 0.44, 0.42, 1.31, 0.035, 0.033);
+          box('#a0886b', x, y - 0.81, 0.4, 1.54, 0.086, 0.27);
+        }
+      }
+    }
+    wall(3);
+    for (const s of [-1, 1]) {
+      for (const z of [0.77, 2.53]) box(coral, 2.1 * s, 2.77, z, 0.46, 5.54, 0.56);
+      box(coral, 2.1 * s, 5.55, 1.55, 0.5, 0.96, 2.54);
+      box('#fff1d9', s * 2.1, 6.06, 1.55, 0.56, 0.12, 2.7);
+      box('#2b5960', s * 0.58, 1.26, 0.62, 1.13, 2.4, 0.18);
+      box('#c3d6cc', s * 0.57, 1.12, 0.73, 1.13, 0.084, 0.08);
+      post(cream, s * 0.091, 1.06, 0.77, 0.049, 0.45);
+      box('#e6e4d5', s * 0.47, 1.59, 0.732, 0.35, 0.44, 0.04);
+      box('#506622', s * 4.05, 0.32, 0.89, 3.04, 0.5, 0.85);
+      for (let k = 0; k < 7; k++) shrub(s * (2.75 + k * 0.443), 0.55, 0.93, 0.55, 0.58);
+      for (let k = 0; k < 9; k++)
+        box(k % 2 ? '#e8b425' : '#252b2c', s * (2.32 + k * 0.41), 0.13, 1.5, 0.41, 0.23, 0.22);
+      for (const x of [1.29, 2.93]) {
+        box('#dededa', x * s, 6.92, 0.61, 0.77, 0.59, 0.52);
+        box('#737776', x * s, 6.92, 0.891, 0.44, 0.43, 0.06);
+        for (let j = -2; j < 3; j++) box(cream, x * s, 6.92 + j * 0.077, 0.93, 0.43, 0.023, 0.022);
+      }
+    }
+    for (let j = -6; j <= 6; j++) {
+      const a = j * 0.083,
+        z = Math.cos(a) * 4.5 - 3.12,
+        x = Math.sin(a) * 4.5;
+      box(beige, x, 8.53, z, 0.395, 1.02, 0.36, 0, a);
+      box(coral, x, 9.02, z, 0.41, 0.099, 0.39, 0, a);
+      box('#133c52', x, 4.03, z, 0.39, 1.78, 0.14, 0, a);
+      box(beige, x, 2.78, z, 0.412, 0.79, 0.37, 0, a);
+    }
+    label('EXAMINATION CENTER', 0, 2.81, 1.61, 3.36, 0.48, '', '#192b39', true);
+    box(coral, 0, 5.55, 2.54, 4.59, 1.07, 0.59);
+    box(trim, 0, 6.12, 2.56, 4.83, 0.13, 0.68);
+    label(
+      'DEPARTMENT OF EXAMINATIONS|University of the Punjab',
+      0,
+      5.56,
+      2.85,
+      4.39,
+      0.84,
+      '',
+      '#fff5df',
+      true,
+    );
+    for (let j = 0; j < 3; j++) box('#373b43', 0, 0.083 + j * 0.115, 3.17 - j * 0.358, 4.05, 0.137, 0.46);
+    box('#1863a1', -2.86, 0.47, 2.41, 0.5, 0.92, 0.51);
+    box('#194477', -2.86, 0.944, 2.41, 0.6, 0.1, 0.6);
+    path(14, 7, 4);
+    walkers(5.6, 5.6);
+    finish();
+  }
+  // The unnamed curved footprint beside CHEP is a provisional match.
+  {
+    const { frame, box, label, post, path, shrub, garden, walkers, finish } = shop(1367);
+    frame(4704.8, -1186.5, 0.978, -0.208);
+    const white = '#fbf8e9';
+    for (let k = -16; k <= 16; k++) {
+      const a = k * 0.038,
+        x = Math.sin(a) * 15,
+        z = 15 * Math.cos(a) - 12.3;
+      box(white, x, 4.94, z, 0.601, 3.07, 0.55, 0, a);
+      box('#dbd9cc', x, 3.43, z - 2.26, 0.62, 0.22, 4.95);
+      box('#e3dfcc', x, 6.49, z, 0.61, 0.11, 0.64, 0, a);
+      if (k % 6 === 0) post(white, x, 1.73, z - 0.1, 0.19, 3.46);
+    }
+    box('#163f49', 0, 1.71, 0.48, 7.09, 3.36, 0.27);
+    for (let j = -3; j <= 3; j++) box('#b8c1b3', j * 1.1, 1.71, 0.63, 0.074, 3.36, 0.081);
+    label('SCHOOL OF|BIOCHEMISTRY AND BIOTECHNOLOGY', 0, 4.91, 3.02, 14.63, 1.83, '', '#20354a', true);
+    for (const s of [-1, 1]) {
+      garden(10.5 * s, 6);
+      for (let k = 0; k < 11; k++) shrub(s * (2.3 + 0.62 * k), 0.64, 4.49, 0.96, 1.11);
+      for (let k = 0; k < 4; k++) {
+        box('#d9a456', s * 6, 0.69 + k * 0.153, 9.84, 2.83, 0.124, 0.106);
+        box('#d9a456', s * 6, 0.51, 9.75 + k * 0.135, 2.83, 0.078, 0.12);
+      }
+      for (const t of [-1, 1]) box('#293534', s * 6 + t, 0.32, 9.94, 0.14, 0.59, 0.57);
+    }
+    path(3, 14, 7);
+    walkers(3.2, 5.55);
+    finish();
+  }
+  {
+    const { wall, box, label, post, path, finish } = shop(1442);
+    wall(1);
+    box('#235745', 0, 3.61, 1.47, 10.6, 1.18, 2.86);
+    label('GIRLS CAFETERIA', 0, 3.65, 2.916, 9.55, 0.98, '#235745', '#fff2d7');
+    box('#213e44', 0, 1.62, 0.32, 3, 3.22, 0.38);
+    for (const s of [-1, 1]) post(cream, 4.85 * s, 1.58, 2.54, 0.28, 3.16);
+    path(6, 6, 3);
+    finish();
+  }
   // Photo-based entrances. The central gap in each facade stays open for walking.
   {
-    const a = shop(1442),
+    const a = shop(1371),
       { wall, box, post, label, shrub, window, path, walkers, finish } = a;
-    wall(1);
+    wall(0);
     const clay = '#a7533a',
       lintel = '#bd7052';
     for (const s of [-1, 1]) {
@@ -703,12 +890,12 @@ export function architecture(
     }
     a.finish();
   }
-  for (const id of [868, 861, 498, 581, 290]) {
+  for (const id of [869, 861, 498, 581, 290]) {
     const { wall, box, window, door, post, garden, label, lattice, finish, path, walkers } = shop(id);
     const r = data.buildings[id].r,
       h = data.buildings[id].h;
     const space = id === 498,
-      iba = id === 861 || id === 868,
+      iba = id === 861 || id === 869,
       exam = id === 290;
     const floors = space ? 1 : iba ? 2 : 3;
     for (let j = 0; j < r.length / 2; j++) {
@@ -726,8 +913,8 @@ export function architecture(
       if (space && l > 6) lattice(0, h - 0.49, 0.17, l, 0.82);
     }
     wall(
-      ({ 868: 1, 861: 7, 498: 5, 581: 35, 290: 17 } as Record<number, number>)[id],
-      id === 290 ? 0.66 : id === 581 ? 0.4077 : 0.5,
+      ({ 869: 3, 861: 2, 498: 5, 581: 35, 290: 17 } as Record<number, number>)[id],
+      id === 861 ? 0.58 : id === 290 ? 0.66 : id === 581 ? 0.4077 : 0.5,
     );
     const w = space ? 8.25 : iba || exam ? 11 : 15,
       z = id === 581 ? 1.36 : 4;
@@ -758,14 +945,23 @@ export function architecture(
       box(cream, 0, 3.88, z / 2, w, 0.58, z + 0.57);
       box(cream, 0, 3.89, z, w, 1.15, 0.75);
       if (iba) {
-        label('Institute of Business Administration', 0, 3.91, z + 0.4, w - 0.56, 1.06, '#ede9de', '#125589');
+        label(
+          id === 861 ? 'GeoScape Analytics Lab' : 'Institute of Business Administration',
+          0,
+          3.91,
+          z + 0.4,
+          w - 0.56,
+          1.06,
+          '#ede9de',
+          '#125589',
+        );
         box(cream, 0, h - 0.1, z, w, 1.62, 0.8);
-        label('I B A', 0, h - 0.1, z + 0.42, 5, 1.58, '#eee8dc', '#b78929');
+        label(id === 861 ? 'G S A L' : 'I B A', 0, h - 0.1, z + 0.42, 5, 1.58, '#eee8dc', '#b78929');
         for (let j = -16; j <= 16; j++) post('#aeb9ba', j * 0.3, 4.94, z, 0.05, 1.06);
         box(stone, 0, 5.45, z, w, 0.095, 0.095);
       } else {
         label(
-          exam ? 'EXAMINATION CENTRE' : 'FACULTY OF AGRICULTURAL SCIENCES',
+          exam ? 'EXAMINATION HALLS' : 'FACULTY OF AGRICULTURAL SCIENCES',
           0,
           3.89,
           z + 0.4,
@@ -797,6 +993,7 @@ export function architecture(
         max = l;
       }
     }
+    if (id === 1470) front = 15;
     if (id === 1523) front = 9;
     if (id === 1524) front = 13;
     const w = wall(front),
@@ -825,9 +1022,13 @@ export function architecture(
     }
     for (let f = 1; f < floors; f++)
       box(cream, 0, 3.72 + (f * (h - 3.72)) / (floors - 1), 0.31, w, 0.21, 0.67);
-    if (id === 1523 || id === 1524)
+    if (id === 1470 || id === 1523 || id === 1524)
       label(
-        id === 1523 ? 'SIR SYED HOSTEL   •   1' : 'AURANGZEB ALAMGIR HOSTEL   •   7',
+        id === 1470
+          ? 'SIR SYED HOSTEL   •   2'
+          : id === 1523
+            ? 'QUAID-E-AZAM HALL   •   1'
+            : 'AURANGZEB ALAMGIR HOSTEL   •   7',
         0,
         3.78,
         4,

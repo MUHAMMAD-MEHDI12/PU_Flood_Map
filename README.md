@@ -87,8 +87,8 @@ The blue auditorium bays, the IBA balcony, the Space Science portico and
 residential hall arcades are modelled from campus photos. The source images
 are not distributed. The original building rings and water polygons remain
 in the scene. The mosque footprint includes its courtyard. Source matches
-include OSM ways 319504949 (mosque), 323487820 (examination centre),
-30968991 (Hostel Road), 404877336 and 1222349907 (IBA), and 352417746
+include OSM ways 319504949 (mosque), 323487820 (Examination Halls),
+30968991 (Hostel Road), and 352417746
 (Space Science). The Agricultural Sciences label is an estimate on the
 block beyond IAS using MPPL on the [university guide map](https://pu.edu.pk/document/fstudents/5AFC382Bd01.pdf).
 Verify this entrance before using it for directions. Landmark indices in
@@ -100,7 +100,32 @@ brick wing represents the Institute of Education and Research. Main Cafeteria
 and Habib Bank use OSM ways 352383728 and 352383718. History & Pakistan
 Studies and Political Science share a mapped block. Their order follows the
 campus references, with approximate door positions along the street.
-Select **Department avenue** for a view along the median. The CHEP footprint
-opposite Undergraduate Studies is estimated from the guide map. Photo
+Select **Department avenue** for a view along the median. CHEP is on footprint 1371, using the digitised department polygon. Photo
 references informed the brick bays, open galleries and canopy. Main Cafeteria
 and Habib Bank each use one single-storey shell, omitting overlapping outlines.
+
+## Digitised locations and university transport
+
+In **Walk → Places**, search for a name or choose a category. **University bus**
+shows an illustrative lay-by near IBA Bus Stop. Traffic includes moving university
+buses. The vehicle design uses the supplied photo. No timetable or route is implied.
+
+The [GEOMEHDI12 campus map](https://huggingface.co/spaces/GEOMEHDI12/punjab_university_map/tree/ecc0969187633cf9b9533ff86e4edeb638614293)
+supplied 49 named academic areas and labs, 7 mosques, 25 hostels, 4 libraries,
+14 bus stops, 6 food locations, 3 bank/ATM points and 4 research sites.
+The frozen snapshot in `src/mini/walk/directory.json` uses the same Web Mercator
+pixel origin, zoom 15 and local metres as `scripts/build_miniature.py`.
+The coordinates in `outline` are polygon exteriors. A polygon's `point` is an
+interior reference. For CSV entries it is the supplied coordinate, including
+the alternate longitude column for two cafés. The dots and highlighted minimap
+use those data. The `view` field is an accessible approach. Stop signs use
+`post` positions offset to the roadside. Known landmarks use hand-framed views.
+A building ID indicates a spatial match covering at least half of a polygon,
+with ambiguity where shells overlap or departments share a building.
+
+The owner identified the former Information Cell position (1319) as the
+Examination Centre. The separate Examination Halls remain at 290. The curved
+unnamed polygon at 1367 is a tentative match for Biochemistry from the photos
+and PU guide map. The existing Main Cafeteria stays by HBL. The separate
+Student Teacher Centre café point requires verification. Mosque elevations,
+building interiors, planting and sign placements are illustrative.

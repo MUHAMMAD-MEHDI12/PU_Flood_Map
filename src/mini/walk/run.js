@@ -1,3 +1,4 @@
+import directory from './directory.json';
 import { classroomAt, teaching } from './teaching';
 import { views } from '../landmarks';
 import * as T from 'three';
@@ -67,7 +68,27 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   let n = 0,
     elapsed = 0,
     steeringForward = false;
-  let framing = null;
+  let framing = null,
+    selected = null;
+  const mapped = directory.map((item) => ({
+    ...item,
+    center: local(...item.point),
+    ring:
+      item.outline &&
+      Array.from({ length: item.outline.length / 2 }, (_, i) =>
+        local(item.outline[i * 2], item.outline[i * 2 + 1]),
+      ),
+  }));
+  function active() {
+    if (!selected) return '';
+    if (
+      Math.hypot(x - selected.at[0], z - selected.at[1]) < 11 ||
+      Math.hypot(x - selected.center[0], z - selected.center[1]) < 18
+    )
+      return selected.landmark || selected.name;
+    selected = null;
+    return '';
+  }
   const lookouts = views.map(([name, e, n, u, v]) => [name, ...local(e, n), ...local(u, v)]);
   // Prioritise the nearest entrance when several lookouts share a forecourt.
   function nearby() {
@@ -86,6 +107,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   }
   const area = () =>
     roomAt(x, z)?.name ||
+    active() ||
     (world.passage.at(x, z) ? 'PU underpass' : nearby()) ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
@@ -138,6 +160,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     path = [];
   }
   function jump(i) {
+    selected = null;
     clear();
     framing = null;
     [x, z, yaw] = stops[i].slice(1);
@@ -165,13 +188,16 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         const X = a + radius * Math.cos(j * 0.31416),
           Z = b + radius * Math.sin(j * 0.31416);
         if (world.blocked(X, Z)) continue;
+        selected = null;
         x = X;
         z = Z;
         // On portrait displays keep the name on the rightmost blue bay in frame.
         const target =
           focus?.[0] === 'Faisal Auditorium' && cam.aspect < 1 ? local(5037.57, -1001.04) : focus?.slice(3);
         heading = face = yaw = target ? Math.atan2(x - target[0], z - target[1]) : 0;
-        framing = focus?.[0] === 'Education & Research' ? [x, z] : null;
+        framing = ['Education & Research', 'Examination Centre', 'University bus'].includes(focus?.[0])
+          ? [x, z, focus[0] === 'Education & Research' ? 0.51 : 1.17]
+          : null;
         view = 0;
         camera.reset();
         pitch = !focus
@@ -180,13 +206,17 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
             ? 0.13
             : focus[0] === 'Undergraduate Studies'
               ? -0.066
-              : focus[0] === 'CHEP'
-                ? -0.035
-                : focus[0] === 'Jamia Masjid'
-                  ? -0.125
-                  : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
-                    ? -0.041
-                    : 0.038;
+              : focus[0] === 'Examination Centre'
+                ? -0.07
+                : focus[0] === 'University bus'
+                  ? 0.09
+                  : focus[0] === 'CHEP'
+                    ? -0.035
+                    : focus[0] === 'Jamia Masjid'
+                      ? -0.125
+                      : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
+                        ? -0.041
+                        : 0.038;
         overview = false;
         info();
         return true;
@@ -198,6 +228,28 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   function visit(i) {
     const [, e, n] = views[i];
     return travel(e / (mini.cx * 2), -n / (mini.cz * 2), lookouts[i]);
+  }
+  function visitMapped(item) {
+    const i = views.findIndex(([name]) => item.landmark === name);
+    const target = mapped[directory.indexOf(item)];
+    const [e, n] = item.view;
+    const ok =
+      i >= 0
+        ? visit(i)
+        : travel(e / (2 * mini.cx), -n / (2 * mini.cz), [
+            item.name,
+            ...local(e, n),
+            ...local(...(item.post || item.point)),
+          ]);
+    if (ok) {
+      if (item.group === 'Mosques' && i < 0) {
+        pitch = -0.068;
+        framing = [x, z, 1.14];
+      }
+      selected = { ...target, at: [x, z] };
+      info();
+    }
+    return ok;
   }
   // Quick access and physical doors use identical coordinates.
   function visitRoom(which) {
@@ -391,6 +443,20 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       g.fillStyle = '#629252';
       g.fill();
     }
+    for (const d of mapped) {
+      const [u, v] = d.center;
+      if (Math.abs(u - x) > 103 || Math.abs(v - z) > 103) continue;
+      const chosen = d.name === selected?.name;
+      if (d.ring && chosen) poly(d.ring, '#ffc95f');
+      if (!chosen && !d.post) continue;
+      g.beginPath();
+      g.arc(u, v, chosen ? 4.5 : 3.3, 0, Math.PI * 2);
+      g.fillStyle = chosen ? '#e06318' : '#087572';
+      g.strokeStyle = 'white';
+      g.lineWidth = 1.3;
+      g.fill();
+      g.stroke();
+    }
     g.fillStyle = '#1a4569';
     g.fillRect(-9, -1, 18, 2);
     for (const [, a, b] of stops) {
@@ -555,7 +621,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     // Keep the wide institute sign above the avatar, tapering the lift on departure.
     const rise =
       framing && view === 0
-        ? 0.51 *
+        ? framing[2] *
           (1 - T.MathUtils.smoothstep(Math.hypot(x - framing[0], z - framing[1]), 1, 10)) *
           T.MathUtils.smoothstep(range, 2, 5)
         : 0;
@@ -611,6 +677,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   return {
     action,
     visitRoom,
+    visitMapped,
     zoomBy,
     jump,
     locate,

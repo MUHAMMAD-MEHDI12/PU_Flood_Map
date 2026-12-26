@@ -1,3 +1,4 @@
+import { transport } from './transport';
 import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
 import { departments, medianTrees } from '../academic';
 import { horizon } from './horizon';
@@ -29,6 +30,7 @@ const polygon = (r) =>
   new T.ShapeGeometry(new T.Shape(r.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2);
 export function campus(scene, data, lp, clearance) {
   prepareTeaching(data, local);
+  const buses = transport(scene, local);
   const obstacles = [],
     places = landmarks(scene, obstacles),
     boundary = project(data.pu);
@@ -71,7 +73,7 @@ export function campus(scene, data, lp, clearance) {
         bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
       };
     })
-    .filter(({ id }) => id !== 1341 && id !== 1340);
+    .filter(({ id }) => id !== 1341 && id !== 1340 && id !== 989);
   const signs = addFacadeSigns(scene, data, (x, y, h) => {
     const [u, v] = local(x, y);
     return new T.Vector3(u, h, v);
@@ -332,7 +334,11 @@ export function campus(scene, data, lp, clearance) {
         if (plainShell(id)) {
           bricks.part(
             m,
-            id === 1445 ? '#f1f0e9' : id === 1472 || id === 1333 ? '#d6d1c4' : '#a75846',
+            id === 1445 || id === 1367 || id === 1319
+              ? '#f1f0e9'
+              : id === 1472 || id === 1333
+                ? '#d6d1c4'
+                : '#a75846',
             0,
             h / 2,
             0,
@@ -340,7 +346,8 @@ export function campus(scene, data, lp, clearance) {
             h,
             l + 0.09,
           );
-          if (id === 1442 || id === 1445 || id === 1316) {
+          if (id === 1319) continue;
+          if (id === 1371 || id === 1367 || id === 1442 || id === 1445 || id === 1316) {
             for (let y = 2; y < h - 1; y += 3.92)
               for (let k = 1.86; k < l - 1; k += 3.6)
                 cube.part(m, '#354e5e', 0, y, k - l / 2, 0.282, 1.81, 1.64);
@@ -355,7 +362,7 @@ export function campus(scene, data, lp, clearance) {
             id !== 498 &&
             id !== 581 &&
             id !== 861 &&
-            id !== 868 &&
+            id !== 869 &&
             cube.count < 16300
           ) {
             for (let y = 5.8; y < h - 0.6; y += 4) cube.part(m, '#36444a', 0, y, 0, 0.26, 1.66, l - 0.9);
@@ -477,6 +484,7 @@ export function campus(scene, data, lp, clearance) {
   }
   const gate = { open: 1 };
   function blocked(x, z, cam = false) {
+    if (buses.blocked(x, z)) return true;
     const crossing = passage.at(x, z, 5.85);
     if (crossing) return Math.abs(crossing.side) > 4.92;
     if (!cam && z > -3.25 && z < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
@@ -522,6 +530,7 @@ export function campus(scene, data, lp, clearance) {
   }
   return {
     stream,
+    buses,
     passage,
     promenades,
     gate,

@@ -33,11 +33,12 @@ export const TYPES: Record<string, VType> = {
     ],
   },
   bus: {
-    name: 'bus', L: 11.5, W: 2.5, vmax: 17, acc: 0.9, s0: 2.5, minCls: 4, colors: ['#2b6cb0', '#c53030', '#2f855a', '#dd6b20'],
+    name: 'bus', L: 11.5, W: 2.5, vmax: 17, acc: 0.9, s0: 2.5, minCls: 4, colors: ['#12888b'],
     parts: (c) => [
-      { l: 11.5, w: 2.5, off: 0, b: 0.35, h: 2.0, c },
-      { l: 11.3, w: 2.45, off: 0, b: 2.0, h: 2.75, c: '#cfe3f5' },
-      { l: 11.5, w: 2.5, off: 0, b: 2.75, h: 3.1, c: '#f7fafc' },
+      { l: 11.5, w: 2.5, off: 0, b: 0.35, h: 1.3, c },
+      { l: 11.4, w: 2.48, off: 0, b: 1.3, h: 1.85, c: '#fff7e4' },
+      { l: 11.3, w: 2.45, off: 0, b: 1.85, h: 2.85, c: '#294353' },
+      { l: 11.5, w: 2.5, off: 0, b: 2.85, h: 3.18, c },
     ],
   },
   truck: {

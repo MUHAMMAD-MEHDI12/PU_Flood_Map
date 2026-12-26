@@ -21,7 +21,7 @@ const plaques: Plaque[] = [
   ['node/4338127891', 'Punjab University Examination Halls', 290, 17, .4163, 16, 3687.78, -818.71],
   ['node/526681253', 'Faisal Auditorium', 1472, 27, .5, 9, 5065.85, -1024],
   ['node/526681507', 'PU Health Center', 1713, 3, .2701, 9, 5323.86, -1144.76],
-  ['way/352384953', 'Information Cell', 1319, 3, .5, 9, 5034.1, -939.95],
+
 ];
 
 // Exclude crowns near the lettering, including ones rooted behind the wall.

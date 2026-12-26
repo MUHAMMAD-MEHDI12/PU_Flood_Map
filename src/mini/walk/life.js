@@ -23,7 +23,7 @@ export function life(scene, data, world, low) {
     acc = 0;
   // Extra traffic along the entrance road, aligned with the two left-hand lanes.
   const arrivals = [
-    { z: -108, s: 1, lane: 2.04, type: 'car', c: '#f6e5bb', v: 5.3 },
+    { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#f6e5bb', v: 5.3 },
     { z: -12, s: -1, lane: -2.04, type: 'rickshaw', c: '#39a87c', v: 4.7 },
     { z: -58, s: -1, lane: -2.04, type: 'moto', c: '#dc664e', v: 6 },
   ];
@@ -68,6 +68,7 @@ export function life(scene, data, world, low) {
     // Keep passers-by from filling the view directly behind the player.
     const tooClose = (u, v) => Math.hypot(u - eye.x, v - eye.z) < 1.5 && eye.y < 3.2;
     p.reset();
+    world.buses.begin(x, z);
     const path = world.passage.at(x, z);
     if (Math.abs(x) < 110 && Math.abs(z) < 115) security(x, z, t, dt);
     if (!hide) {
@@ -136,7 +137,8 @@ export function life(scene, data, world, low) {
         }
         const scale = Math.min(1, (a.z + 122) * 0.16, (24 - a.z) * 0.27);
         p.place(a.lane, a.z, a.s > 0 ? Math.PI : 0, 0.047, scale);
-        vehicle(p, a.type, a.c, yielding);
+        if (a.type === 'bus') world.buses.draw(p.base.matrix);
+        else vehicle(p, a.type, a.c, yielding);
       }
     }
     // Two-way student cycle traffic keeps left, away from the checkpoint islands.
@@ -240,7 +242,8 @@ export function life(scene, data, world, low) {
         0.046 + (inPass ? layer.floor : 0),
         Math.max(v.grow, 0.02),
       );
-      vehicle(p, v.t.name, v.color, v.v < 1);
+      if (v.t.name === 'bus') world.buses.draw(p.base.matrix);
+      else vehicle(p, v.t.name, v.color, v.v < 1);
     }
     p.finish();
   };

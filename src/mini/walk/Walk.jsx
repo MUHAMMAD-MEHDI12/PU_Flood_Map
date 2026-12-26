@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { asset } from '../asset';
 import { run } from './run';
+import directory from './directory.json';
 import { views } from '../landmarks';
 import { stops } from './places';
 import './walk.css';
@@ -52,6 +53,15 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     [error, fail] = useState(false),
     [point, show] = useState(null),
     [outside, warn] = useState(false);
+  const [category, setCategory] = useState('Highlights'),
+    [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const matches = (name) => name.toLowerCase().includes(term);
+  const shown = directory.filter(
+    (d) =>
+      (category === d.group || (category === 'Highlights' && term)) &&
+      matches(d.name + (d.name === 'GeoScape Analytics Lab' ? ' GSAL' : '')),
+  );
   const { ride, rain, paused, room, area, view } = state;
   function toggle() {
     if (!audio.paused) audio.pause();
@@ -87,6 +97,8 @@ export default function Walk({ mini, leave, audio, startCycling }) {
   function openMap() {
     if (!api.current) return;
     warn(false);
+    setQuery('');
+    setCategory('Highlights');
     show(api.current.locate());
   }
   function closeMap() {
@@ -301,30 +313,88 @@ export default function Walk({ mini, leave, audio, startCycling }) {
                 src={asset('data/mini/ground.webp')}
                 draggable={false}
               />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 6183.79 4428.05"
+                preserveAspectRatio="none"
+                className="walk-dots"
+              >
+                {shown.map((d) => (
+                  <circle
+                    key={d.name}
+                    cx={d.point[0]}
+                    cy={-d.point[1]}
+                    r={category === 'Bus stops' ? 39 : 30}
+                    fill={d.post ? '#e39b2c' : '#087363'}
+                    stroke="white"
+                    strokeWidth="11"
+                  />
+                ))}
+              </svg>
               <span style={{ left: point[0] * 100 + '%', top: point[1] * 100 + '%' }} />
             </div>
+            <div className="directory-controls">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search campus"
+                aria-label="Search campus"
+              />
+              <select
+                value={category}
+                aria-label="Place type"
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setQuery('');
+                }}
+              >
+                {['Highlights', ...new Set(directory.map((d) => d.group))].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </div>
             <nav aria-label="Campus landmarks" className="walk-places">
-              {stops.map(
-                ([name], i) =>
-                  i !== 1 && (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        api.current.jump(i);
-                        closeMap();
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ),
-              )}
-              {views.map(([name], i) => (
-                <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
-                  {name}
+              {category === 'Highlights' &&
+                stops.map(
+                  ([name], i) =>
+                    i !== 1 &&
+                    matches(name) && (
+                      <button
+                        key={name}
+                        onClick={() => {
+                          api.current.jump(i);
+                          closeMap();
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ),
+                )}
+              {category === 'Highlights' &&
+                views.map(
+                  ([name], i) =>
+                    matches(name) &&
+                    !shown.some((item) => item.name === name) && (
+                      <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
+                        {name}
+                      </button>
+                    ),
+                )}
+              {shown.map((d) => (
+                <button
+                  key={d.group + d.name}
+                  onClick={() => (api.current.visitMapped(d) ? closeMap() : warn(true))}
+                >
+                  {d.name}
                 </button>
               ))}
             </nav>
-            <small>≈ Approximate location based on the former MPPL site</small>
+            <small>
+              {category === 'Highlights' && !term
+                ? '≈ Estimated location · Search all places or pick a category.'
+                : shown.length + ' mapped places · GEOMEHDI12'}
+            </small>
           </div>
         </div>
       )}

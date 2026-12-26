@@ -18,8 +18,8 @@ export const departments = [
     lesson: 'Parliament   •   Representation   •   Federalism',
   },
   {
-    id: 1442,
-    wall: 1,
+    id: 1371,
+    wall: 0,
     t: 0.5,
     name: 'CHEP',
     course: 'Particle Physics',
