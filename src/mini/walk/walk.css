@@ -545,3 +545,8 @@
 .walk-atlas {
   touch-action: pan-y;
 }
+@media (max-width: 680px) and (orientation: portrait) and (min-height: 560px) {
+  .walk .walk-zoom {
+    top: 59%;
+  }
+}
