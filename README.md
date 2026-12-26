@@ -59,3 +59,12 @@ imagery and building footprints are unchanged.
 Walk modules load on demand. The aerial renderer waits while this mode is
 open. Nearby geometry is batched, with a shorter view distance and no live
 shadow maps on low-power devices. Lightning is suppressed for reduced motion.
+
+## Details from campus footage
+
+Gate 1 appears in the aerial model and in Campus walk. The metal gates,
+signs, lane islands, lights, flags, inspection kiosks and planting are visual
+approximations scaled to the existing entrance road. Brickwork, trees with
+painted trunks and kerbs are styled from the campus videos. The footage
+is not included in the site. The wet road effect uses a small reflection
+texture only near Gate 1 when rain is active.

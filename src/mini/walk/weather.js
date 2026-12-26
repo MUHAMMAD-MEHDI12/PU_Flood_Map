@@ -1,8 +1,10 @@
+import { wetRoad } from './reflections';
 import * as T from 'three';
 import { Pieces } from '../students';
 import { inside } from './places';
 
 export function weather(scene, low) {
+  const mirror = wetRoad(scene, low);
   const sun = new T.DirectionalLight('#fff0d1', 2.15),
     sky = new T.HemisphereLight('#fffaff', '#ffe2bb', 1.86);
   sun.castShadow = !low;
@@ -96,6 +98,7 @@ export function weather(scene, low) {
     sky.groundColor.setRGB(0.91 - 0.65 * storm, 0.78 - 0.44 * storm, 0.63 - 0.17 * storm);
     scene.fog.color.copy(fogDay).lerp(fogRain, storm);
     scene.fog.far = (low ? 117 : 181) - storm * 41;
+    mirror(x, z, storm, camera);
     world.roadMat.color.setScalar(1 - 0.48 * storm);
     world.roadMat.specular.setScalar(0.034 + 0.45 * storm);
     drops.count = leaves.count = rings.count = wet.count = 0;
@@ -142,7 +145,7 @@ export function weather(scene, low) {
         if (i < 69) {
           const px = a + Math.sin(i * 2.4) * 30,
             pz = b + Math.cos(i * 3.3) * 30;
-          if (!inside(px, pz))
+          if (!inside(px, pz) && !(Math.abs(px) < 7 && pz > -114 && pz < 13))
             wet.part(m, '#9dbcd1', px, 0.075, pz, 1.46 + (i % 3), 0.88 + (i % 2), 1, -1.571, 0, i);
         }
       }

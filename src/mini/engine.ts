@@ -29,9 +29,9 @@ export interface SceneData {
   water: number[][];
 }
 
-const WALLS = ['#f3e6cf', '#e7a57c', '#b8c9d8', '#efd393', '#d6c6e3'];
-const ROOFS = ['#c96a43', '#b8553a', '#7d8fa3', '#d0874f', '#9b8bb3'];
-const GREENS = ['#3f9b3a', '#55b04a', '#2f8a34', '#6cbf4f'];
+const WALLS = ['#e0d3bc', '#bd7457', '#da9c7d', '#f2dfbe', '#b57962'];
+const ROOFS = ['#c6b398', '#ab6448', '#ba8b72', '#d2bb98', '#9c6b51'];
+const GREENS = ['#477b41', '#749b47', '#376640', '#82a74e'];
 const PINES = ['#2c6e3a', '#356f2e', '#2a5f36'];
 /** half road width by OSM class, m (as the street lights use) */
 export const HALF = [8, 7, 6, 5, 4, 3, 2.3];
@@ -142,6 +142,7 @@ export class Mini {
     this.buildBase();
     this.buildWater();
     this.buildBuildings();
+    this.buildEntrance();
     addFacadeSigns(this.scene, this.data, this.w.bind(this), this.H.bind(this));
     this.buildTrees();
     this.buildHedges();
@@ -288,6 +289,38 @@ export class Mini {
     }
   }
 
+  private buildEntrance() {
+    // Same Gate 1 frame and sightline as in Campus walk. Sample the terrain
+    // separately at each end of the approach.
+    const bearing = Math.PI - Math.atan2(76.5, 99.3);
+    const detail = new Pieces(72);
+    const frame = (z: number) => {
+      const x = 4810 + Math.sin(bearing) * z, y = -578.77 - Math.cos(bearing) * z;
+      return new THREE.Matrix4().makeRotationY(bearing).setPosition(this.w(x, y, this.H(x, y)));
+    };
+    const gate = frame(0), island = frame(-62), stone = '#f1efe6', blue = '#125185';
+    for (const s of [-1, 1]) {
+      detail.part(gate, stone, s * 8.18, 3, 0, 1.78, 6.4, 1.61);
+      detail.part(gate, blue, s * 15, 1.8, 0, 12, 4, .94);
+      for (let k = 0; k < 10; k++) {
+        detail.part(frame(-10 - k * 10), '#456f36', 7.87 * s, .48, 0, 1.15, 1.18, 9.94);
+      }
+    }
+    detail.part(gate, stone, 0, 6.95, 0, 18.19, 2.08, 1.68);
+    detail.part(gate, blue, 0, 8, 0, 19, .64, 2.1);
+    detail.part(gate, blue, 0, 6.06, 0, 18.35, .21, 1.89);
+    for (const s of [-1, 0, 1]) {
+      detail.part(gate, blue, 6.34 * s, 1.5, -1.28, .42, 3.1, 2.94);
+      detail.part(island, '#678637', 4.02 * s, .18, 0, 1.32, .65, 23);
+      detail.part(island, blue, 4.02 * s, 1.61, -3, 1.35, 3, 2.4);
+      detail.part(island, '#263f51', 4.02 * s, 1.9, -3, 1.39, 1.15, 2.44);
+    }
+    detail.finish();
+    detail.castShadow = true;
+    detail.receiveShadow = true;
+    this.scene.add(detail);
+  }
+
   private buildBuildings() {
     // window texture for the walls (multiplied by the wall colour)
     const c = document.createElement('canvas');
@@ -302,8 +335,11 @@ export class Mini {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
       const ox = gx * 32, oy = gy * 32;
+      x.fillStyle = '#c1b39e'; x.fillRect(ox + 6, oy + 7, 20, 17);
       x.fillStyle = '#5d6f86'; x.fillRect(ox + 8, oy + 9, 16, 13);
       x.fillStyle = '#9fb3c8'; x.fillRect(ox + 8, oy + 9, 16, 3);
+      x.fillStyle = '#ece6dc'; x.fillRect(ox + 15, oy + 9, 2, 13);
+      x.fillStyle = '#fffcf7'; x.fillRect(ox + 5, oy + 6, 22, 2);
       x.fillStyle = '#e8e2d6'; x.fillRect(ox, oy + 29, 32, 3);
       // night: about half the windows lit, in warm or cool light
       const r = rnd();
@@ -313,6 +349,7 @@ export class Mini {
     const lit = new THREE.CanvasTexture(e);
     for (const t of [win, lit]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; }
 
+    const trim = new Pieces(this.data.buildings.reduce((total, b) => total + b.r.length / 2, 0));
     const wp: number[] = [], wn: number[] = [], wu: number[] = [], wc: number[] = [];
     const rp: number[] = [], rc: number[] = [];
     const col = new THREE.Color();
@@ -329,6 +366,11 @@ export class Mini {
         const len = Math.hypot(x1 - x0, y1 - y0);
         if (len < 0.01) continue;
         const A = this.w(x0, y0, base), B = this.w(x1, y1, base), C = this.w(x1, y1, top), D = this.w(x0, y0, top);
+        if (len > 1.25) {
+          const frame = new THREE.Matrix4().makeRotationY(Math.atan2(y1-y0, x1-x0));
+          frame.setPosition((A.x+B.x)*.5, top, (A.z+B.z)*.5);
+          trim.part(frame, '#ead5b4', 0, .14, 0, len+.26, .46, .36);
+        }
         const nrm = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3(0, 1, 0)).normalize();
         const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = b.h / 12.8;
         along += len;
@@ -361,7 +403,8 @@ export class Mini {
     rg.computeVertexNormals();
     const roofs = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     roofs.castShadow = true; roofs.receiveShadow = true;
-    this.scene.add(walls, roofs);
+    trim.finish();
+    this.scene.add(walls, roofs, trim);
   }
 
   /** instanced trees that sway in the wind: a brown trunk under a rounded crown of lumps,

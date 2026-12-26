@@ -38,14 +38,14 @@ function enamel(text: string, width: number, height: number) {
   const canvas = document.createElement('canvas');
   const w = canvas.width = 1024, h = canvas.height = Math.round(w * height / width);
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#103854';
+  ctx.fillStyle = '#165388';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#f4cb79';
+  ctx.strokeStyle = '#e9f1ed';
   ctx.lineWidth = 3;
   ctx.strokeRect(6, 6, w - 12, h - 12);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff8dc';
+  ctx.fillStyle = '#ffffff';
   const lines = text.split('|');
   ctx.font = 'bold ' + Math.floor(h * .62 / lines.length) + 'px Arial, sans-serif';
   lines.forEach((line, i) => ctx.fillText(line, w / 2, h * (.52 + (i - (lines.length - 1) / 2) * .38), w - 64));

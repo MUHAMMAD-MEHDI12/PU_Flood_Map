@@ -8,7 +8,7 @@ export function life(scene, data, world, low) {
   const traffic = new TrafficSim(data.roads, low ? 115 : 210);
   traffic.spawn(traffic.target(), true);
   const crowd = Array.from({ length: 30 }, (_, j) => ({
-    x: (j % 2 ? 1 : -1) * (4.81 + (j % 3) * 0.49),
+    x: (j % 2 ? 1 : -1) * (5.12 + (j % 3) * 0.32),
     z: 10 - ((j * 43) % 126),
     id: j + 1,
     dir: j % 4 < 2 ? -1 : 1,
@@ -22,9 +22,9 @@ export function life(scene, data, world, low) {
     acc = 0;
   // Extra traffic along the entrance road, aligned with the two left-hand lanes.
   const arrivals = [
-    { z: -108, s: 1, lane: 1.58, type: 'car', c: '#f6e5bb', v: 5.3 },
-    { z: 12, s: -1, lane: -1.58, type: 'rickshaw', c: '#39a87c', v: 4.7 },
-    { z: -58, s: -1, lane: -1.58, type: 'moto', c: '#dc664e', v: 6 },
+    { z: -108, s: 1, lane: 2.04, type: 'car', c: '#f6e5bb', v: 5.3 },
+    { z: -12, s: -1, lane: -2.04, type: 'rickshaw', c: '#39a87c', v: 4.7 },
+    { z: -58, s: -1, lane: -2.04, type: 'moto', c: '#dc664e', v: 6 },
   ];
   return function draw(x, z, yaw, phase, pace, ride, rain, t, dt, hide, eye) {
     // Keep passers-by from filling the view directly behind the player.
@@ -44,7 +44,7 @@ export function life(scene, data, world, low) {
           dz = o.dir * o.v,
           mode = 'walk';
         if (run) {
-          const tx = Math.abs(o.z - shelter) < 1 ? -10 - Math.floor(o.id / 12) * 0.64 : -5.54,
+          const tx = Math.abs(o.z - shelter) < 1 ? -6.07 - Math.floor(o.id / 12) * 0.38 : -5.54,
             tz = shelter;
           const d = Math.hypot(tx - o.x, tz - o.z);
           dx = (tx - o.x) * Math.min(4.42 / Math.max(d, 0.01), 5);
@@ -52,7 +52,7 @@ export function life(scene, data, world, low) {
         } else if (play) {
           mode = 'dance';
           dz = 0;
-        } else if (o.x < -6.2) {
+        } else if (o.x < -5.7) {
           dx = 3;
           dz = 0;
         }
@@ -68,8 +68,14 @@ export function life(scene, data, world, low) {
       }
       for (const a of arrivals) {
         const distance = a.s * (z - a.z),
-          yielding = Math.abs(x - a.lane) < 1.78 && distance > 0 && distance < 9;
-        a.v += ((yielding ? 0 : rain ? 4 : 6.8) - a.v) * (1 - Math.exp(-dt * (yielding ? 2.8 : 1.4)));
+          lead = arrivals.some(
+            (b) => b.lane === a.lane && b !== a && (b.z - a.z) * a.s > 0 && (b.z - a.z) * a.s < 8,
+          ),
+          yielding = lead || (Math.abs(x - a.lane) < 1.78 && distance > 0 && distance < 9);
+        const approach = Math.min(1, Math.max(0, (Math.abs(a.z + 65) - 4) / 15));
+        a.v +=
+          ((yielding ? 0 : 1.6 + approach * (rain ? 2.4 : 5.2)) - a.v) *
+          (1 - Math.exp(-dt * (yielding ? 2.8 : 1.4)));
         a.z += dt * a.s * a.v;
         if (a.z > 24 || a.z < -122) {
           a.z = a.s > 0 ? -122 : 24;

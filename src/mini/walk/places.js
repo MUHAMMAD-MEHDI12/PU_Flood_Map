@@ -1,3 +1,4 @@
+import { entrance } from './entrance';
 import * as T from 'three';
 import { painter, student, scooter } from './models';
 // Interior fit-outs sit within the existing Overture shells, in the Gate 1 frame.
@@ -18,10 +19,7 @@ export function relative(r, x, z) {
 function fit(r, u, v) {
   return r.angle ? [r.x + v, r.z - u] : [r.x + u, r.z + v];
 }
-export const stops = [
-  ['Gate 1', -2.88, 16.9, -0.046],
-  ...rooms.map((r) => [r.name, ...fit(r, 0, 15), r.angle]),
-];
+export const stops = [['Gate 1', -2.04, 16.9, 0], ...rooms.map((r) => [r.name, ...fit(r, 0, 15), r.angle])];
 export function texture(w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -39,14 +37,15 @@ export function landmarks(scene, obstacles) {
     trees = [],
     racks = [];
   const navy = '#123c71',
-    cream = '#fff5dd',
+    cream = '#f1efe6',
     blue = '#145393',
     wood = '#bb7946',
     dark = '#293843',
     teal = '#085d5d';
   const block = (x, z, w, d) => obstacles.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
   function panel(x, y, z, w, h, a, paint) {
-    const map = texture(1536, Math.round((1536 * h) / w), paint);
+    const size = w > 4 ? 1536 : w > 1.8 ? 512 : w > 1 ? 384 : 192;
+    const map = texture(size, Math.round((size * h) / w), paint);
     const m = new T.Mesh(
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.25 }),
@@ -57,8 +56,10 @@ export function landmarks(scene, obstacles) {
   }
   function sign(x, y, z, w, h, a, label, bg, fg = cream) {
     panel(x, y, z, w, h, a, (g, W, H) => {
-      g.fillStyle = bg;
-      g.fillRect(0, 0, W, H);
+      if (bg) {
+        g.fillStyle = bg;
+        g.fillRect(0, 0, W, H);
+      }
       g.fillStyle = fg;
       g.font = 'bold ' + H * 0.61 + 'px Georgia';
       g.textAlign = 'center';
@@ -94,14 +95,13 @@ export function landmarks(scene, obstacles) {
     for (const xx of s < 0 ? [s * 6.34, 0] : [s * 6.34]) {
       box(navy, xx, 1.59, 0, 0.54, 3.18, 0.78);
       block(xx, 0, 0.54, 0.78);
-      cap(blue, xx, 3.3, 0, 0.94, 0.34, 0.94);
-      ball('#e4b353', xx, 3.56, 0, 0.194, 0.194, 0.194);
-      for (let k = 1; k < 12; k++) rod(navy, xx, 1.26, -k * 0.231, 0.054, 2.53, 0.054);
       for (const y of [0.27, 1.2, 2.414]) box(navy, xx, y, -1.397, 0.114, 0.09, 2.8);
       block(xx, -1.45, 0.13, 2.8);
     }
     panel(x, 2.29, 0.815, 1.32, 1.32, 0, (g, w, h) => {
       g.strokeStyle = g.fillStyle = navy;
+      g.scale(w / 1536, h / 1536);
+      w = h = 1536;
       g.lineWidth = 50;
       g.beginPath();
       g.arc(w / 2, h / 2, w * 0.47, 0, 7);
@@ -114,28 +114,25 @@ export function landmarks(scene, obstacles) {
     });
     planter(s * 7.16, 1.52);
     planter(s * 10.18, 1.82);
-    for (let i = 0; i < 9; i++) {
-      const z = -8 - i * 14 - (i === 3 || i === 6 ? 4.8 : 0),
-        x = s * 7.64;
-      rod(dark, x, 2.27, z, 0.112, 4.54, 0.112);
-      rod(dark, x, 0.507, z, 0.235, 0.92, 0.235);
-      ball('#fff0b1', x, 4.63, z, 0.466, 0.648, 0.466);
-      cap(dark, x, 5, z, 0.617, 0.312, 0.617);
-      box(teal, x + 0.414 * s, 3.49, z, 0.782, 1.413, 0.05);
-      sign(x + 0.414 * s, 3.62, z + 0.032, 0.725, 0.43, 0, 'PU', teal);
-      box('#deb15a', x + 0.414 * s, 2.85, z + 0.035, 0.782, 0.088, 0.04);
-      if (i % 2 === 0) planter(x, z + 0.88);
+    for (let i = 0; i < 10; i++) {
+      const z = -9 - i * 10.6;
       for (const side of [0, 1])
-        trees.push([s * (10 + side * 6), z + side * 6, 3.8 + (i % 3) * 0.37, i * 3 + (s + 1) + side]);
+        trees.push([
+          s * (10 + side * 6 + 0.5 * Math.sin(i * 3.87)),
+          z + side * 6,
+          4.4 + (i % 3) * 0.5,
+          i * 3 + (s + 1) + side,
+        ]);
     }
   }
+  entrance(p, panel, sign, block);
   box(cream, 0, 6.95, 0, 18.19, 2.08, 1.68);
   box(blue, 0, 6.064, 0, 18.37, 0.205, 1.89);
   box(navy, 0, 7.98, 0, 18.76, 0.486, 2.02);
   box(blue, 0, 8.29, 0, 19.04, 0.18, 2.21);
   for (const a of [0, Math.PI]) {
-    sign(0, 7, Math.cos(a) * 0.848, 16.69, 1.212, a, 'UNIVERSITY OF THE PUNJAB', cream, navy);
-    sign(0, 6.366, Math.cos(a) * 0.849, 2.95, 0.4, a, 'ESTD. 1882', cream, navy);
+    sign(0, 7, Math.cos(a) * 0.848, 16.69, 1.212, a, 'UNIVERSITY OF THE PUNJAB', null, navy);
+    sign(0, 6.366, Math.cos(a) * 0.849, 2.95, 0.4, a, 'ESTD. 1882', null, navy);
   }
   // Crown and ornamental scrollwork over the lintel
   panel(0, 9.122, 0.05, 6.24, 1.535, 0, (g, w, h) => {
@@ -235,6 +232,37 @@ export function landmarks(scene, obstacles) {
       for (let k = -8; k <= 8; k += 4) box('#ffffed', k, 5.224, 3 * s, 1.44, 0.145, 0.663);
       box(teal, s * 1.65, 2.07, 7.94, 0.22, 4.14, 1.54);
     }
+    // Continuous tiled path through the open entrance and seating area.
+    for (let row = 0; row < 18; row++) {
+      const span = row < 4 || !i ? 10 : 2;
+      for (let k = -span; k < span; k++) {
+        const tint = ['#c4ae92', '#d3c4aa', '#d4bfa1', '#cdb695'][(k + 20 + row * 7 + Math.abs(k * row)) % 4];
+        box(tint, k + 0.5, 0.029, 7.85 + row * 0.74, 0.991, 0.052, 0.733);
+      }
+    }
+    for (const s of [-1, 1]) {
+      box(cream, 2.06 * s, 1.94, 8.15, 0.37, 3.88, 0.89);
+      box('#96765d', 2.06 * s, 0.3, 8.15, 0.51, 0.6, 1);
+      box('#1e4141', s * 1.48, 1.88, 8.22, 0.075, 3.74, 1.41);
+      for (let j = 0; j < 3; j++) box('#718d91', s * 1.44, 0.8 + j, 8.22, 0.04, 0.86, 1.15);
+      rod('#c29654', s * 1.355, 1.35, 8.71, 0.048, 0.58, 0.048);
+      const u = s * 3.28;
+      rod('#a95638', u, 0.41, 9.38, 0.86, 0.75, 0.86);
+      rod('#d78754', u, 0.76, 9.38, 0.97, 0.14, 0.97);
+      ball('#476b37', u, 1.03, 9.38, 1.22, 0.73, 1.22);
+      for (let k = 0; k < 10; k++)
+        ball(
+          k % 3 ? '#efa536' : '#fff3ca',
+          u + 0.46 * Math.sin(k * 2.4),
+          1.28 + 0.09 * Math.cos(k),
+          9.38 + 0.39 * Math.cos(k * 2.4),
+          0.18,
+          0.18,
+          0.18,
+        );
+      barrier(u, 9.38, 0.9, 0.9);
+    }
+    box('#604e42', 0, 3.86, 8.27, 13.22, 0.2, 1.79);
     box(cream, 0, 4.59, 8.62, 13, 1.27, 0.29);
     const [frontX, frontZ] = fit(r, 0, 8.78);
     sign(frontX, 4.59, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'CAMPUS CAFÉ', cream, navy);
@@ -303,14 +331,13 @@ export function landmarks(scene, obstacles) {
       }
   }
   for (const [j, z] of [-244, -230].entries())
-    for (let k = 0; k < 2; k++)
-      table(-386 + 4.6 * k, z, ['eat', 'read', 'type'][j + k], true, 5 + j * 3 + k);
+    for (let k = 0; k < 2; k++) table(-386 + 4.6 * k, z, ['eat', 'read', 'type'][j + k], true, 5 + j * 3 + k);
   place(0, 0);
   for (let j = 0; j < 8; j++) {
     const z = -9 - j * 13.35;
     if (j === 3 || j === 6) continue;
     for (const s of [-1, 1]) {
-      const x = s * 6.83;
+      const x = s * 6.38;
       for (let k = 0; k < 5; k++) box(wood, x + 0.124 * k * s, 0.494, z, 0.11, 0.07, 2.64);
       for (let k = 0; k < 3; k++) box(wood, x + 0.497 * s, 0.728 + 0.131 * k, z, 0.089, 0.1, 2.64);
       for (const side of [-1, 1]) {
