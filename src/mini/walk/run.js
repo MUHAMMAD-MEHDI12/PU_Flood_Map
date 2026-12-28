@@ -95,6 +95,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     let nearest = '',
       best = 29;
     for (const [name, a, b, u, v] of lookouts) {
+      if (name === 'Gate 1 · Inside' && z >= 0) continue;
       const entrance = Math.hypot(x - u, z - v),
         spawn = Math.hypot(x - a, z - b);
       const d = spawn < 6 ? spawn : entrance;
@@ -219,10 +220,10 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
                         : 0.038;
         if (focus?.[0] === 'Gate 1 · Inside') {
           pitch = -0.136;
-          framing = [x, z, 1.36];
+          framing = [x, z, 1.36, 19, 22];
         } else if (focus?.[0]?.endsWith('Hall 4') || focus?.[0]?.endsWith('Hall 8')) {
           pitch = -0.084;
-          framing = [x, z, 1.03];
+          framing = [x, z, 1.03, 11.2, focus[0].endsWith('Hall 8') ? 5.8 : 7.8];
         }
         overview = false;
         info();
@@ -602,7 +603,19 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       info();
       return;
     }
-    const base = view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < 0.72 ? 6.2 : 5.6;
+    // Preserve a little padding on both sides of the bilingual sign,
+    // then ease back to the regular follow distance as the visitor leaves.
+    const frameWeight =
+      framing && view === 0
+        ? 1 - T.MathUtils.smoothstep(Math.hypot(x - framing[0], z - framing[1]), 1, 10)
+        : 0;
+    const normal = view === 2 ? (indoor ? 3 : 13) : indoor ? 3.98 : cam.aspect < 0.72 ? 6.2 : 5.6;
+    const span = 2 * cam.aspect * Math.tan(T.MathUtils.degToRad(cam.fov / 2));
+    const pullback =
+      framing?.[3] && frameWeight && !indoor
+        ? clamp(framing[3] / span - framing[4] - normal, 0, 7) * frameWeight
+        : 0;
+    const base = normal + pullback;
     const lift = T.MathUtils.smoothstep(zoom, 0, 3);
     const d = view === 1 ? 0 : base * (48 / base) ** (zoom / 3);
     const tilt = view === 2 ? (indoor ? 0.47 : 0.88) : pitch;
@@ -626,12 +639,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         break;
       }
     // Keep the wide institute sign above the avatar, tapering the lift on departure.
-    const rise =
-      framing && view === 0
-        ? framing[2] *
-          (1 - T.MathUtils.smoothstep(Math.hypot(x - framing[0], z - framing[1]), 1, 10)) *
-          T.MathUtils.smoothstep(range, 2, 5)
-        : 0;
+    const rise = framing && view === 0 ? framing[2] * frameWeight * T.MathUtils.smoothstep(range, 2, 5) : 0;
     const height = view === 1 ? (cycling ? 1.69 : ride ? 1.89 : 1.62) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
