@@ -1,3 +1,4 @@
+import { halls, hallFrame } from '../halls';
 import { transport } from './transport';
 import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
 import { departments, medianTrees } from '../academic';
@@ -8,7 +9,7 @@ import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
-import { texture, landmarks, rooms, relative, inside } from './places';
+import { texture, landmarks, corridors, rooms, relative, inside } from './places';
 
 // Rotate the existing metre grid into a Gate 1 frame. The road toward campus runs down -Z.
 export const bearing = Math.PI - Math.atan2(76.5, 99.3);
@@ -30,6 +31,8 @@ const polygon = (r) =>
   new T.ShapeGeometry(new T.Shape(r.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2);
 export function campus(scene, data, lp, clearance) {
   prepareTeaching(data, local);
+  corridors.length = 0;
+  for (const plan of halls) corridors.push(hallFrame(plan, project(data.buildings[plan.id].r)));
   const buses = transport(scene, local);
   const obstacles = [],
     places = landmarks(scene, obstacles),
@@ -133,6 +136,54 @@ export function campus(scene, data, lp, clearance) {
         return clearance.clear(east, -south);
       }),
     );
+  // OSM way 30968991. Use the actual bend and leave gaps at junctions.
+  const avenue = roads.filter((r) => {
+    const [e, n] = grid(r.x, r.z),
+      [u, v] = grid(r.u, r.v);
+    return (
+      r.w === 3 &&
+      e > 5138 &&
+      e < 5427 &&
+      n > 1348 &&
+      n < 1711 &&
+      u < e &&
+      v > n &&
+      Math.abs((e - u) / (v - n) - 0.8) < 0.2
+    );
+  });
+  const fences = [];
+  for (const road of avenue) {
+    const { x, z, dx, dz, l } = road;
+    for (const side of [-1, 1]) {
+      const edge = (d, w) => [x + d * dx + w * dz * side, z + d * dz - w * dx * side];
+      for (let d = 7; d < l - 5; d += 10.8) {
+        const [a, b] = edge(d, 6.66 + 0.65 * Math.sin(d)),
+          [e, n] = grid(a, b);
+        if (
+          Math.hypot(e - 5161.5, n - 1695) > 9 &&
+          clearance.clear(e, -n) &&
+          !buildings.some((bl) => contains(bl.ring, a, b)) &&
+          !trees.some(([tx, tz]) => Math.hypot(tx - a, tz - b) < 4.2)
+        ) {
+          trees.push([a, b, 4.5 + 0.54 * Math.cos(d), trees.length]);
+        }
+      }
+      if (l < 30) continue;
+      // Short runs of brick with concrete screen inserts like the Hostel Road clip.
+      for (let d = 9; d < l - 9; d += 3.2) {
+        const [a, b] = edge(d, 8.14),
+          [e, n] = grid(a, b);
+        if (!clearance.clear(e, -n) || buildings.some((bl) => contains(bl.ring, a, b))) continue;
+        if (
+          roads.some(
+            (r) => r !== road && Math.min(Math.hypot(a - r.x, b - r.z), Math.hypot(a - r.u, b - r.v)) < 12,
+          )
+        )
+          continue;
+        fences.push({ a, b, dx, dz, angle: road.a, screen: Math.floor(d / 14) % 3 === 1 });
+      }
+    }
+  }
   const packs = [];
   function batch(geo, n, shade = true) {
     const mesh = new Pieces(n, geo);
@@ -293,10 +344,23 @@ export function campus(scene, data, lp, clearance) {
           if (Math.abs(x + j * Math.sin(a)) > 1 || Math.abs(z + j * Math.cos(a) - 6.35) > 2.7)
             road.part(m, '#fff8dd', 0, 0.045, j, 0.116, 0.008, 2.83);
     }
+    for (const { a, b, angle, screen } of fences) {
+      if (Math.hypot(X - a, Z - b) > 105) continue;
+      const m = at(a, b, angle);
+      bricks.part(m, screen ? '#d4c7b6' : '#af7461', 0, 1.11, 0, 0.28, 2.22, 3.21);
+      cube.part(m, '#e2d7c5', 0, 2.26, 0, 0.42, 0.13, 3.2);
+      cube.part(m, '#dac2ab', 0, 1.16, 1.6, 0.4, 2.32, 0.34);
+      if (screen) {
+        cube.part(m, '#625952', 0, 1.4, 0, 0.31, 1.2, 2.24);
+        for (let i = -6; i <= 6; i++) cube.part(m, '#e1d6c5', 0, 1.4, i * 0.18, 0.33, 1.2, 0.07);
+        for (let j = -3; j <= 3; j++) cube.part(m, '#e1d6c5', 0, 1.4 + j * 0.18, 0.34, 0.07, 2.25);
+      }
+    }
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
     for (const { ring, h, c, room, id } of blocks) {
+      const hall = corridors.find((p) => p.id === id);
       if (id === 1425) continue;
       const roof = new T.Mesh(polygon(ring), roofMat);
       roof.position.y = h;
@@ -309,6 +373,17 @@ export function campus(scene, data, lp, clearance) {
         const m = at((x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z));
         // Custom teaching facades already contain open entrances.
         if (departments.some((d) => d.id === id && d.wall === i)) continue;
+        if (hall && (i === hall.front || i === hall.back)) {
+          const [start] = hall.uv(x, z),
+            [end] = hall.uv(u, v);
+          const mid = (l * start) / (start - end);
+          const left = mid - 2.8,
+            right = l - mid - 2.8;
+          bricks.part(m, '#88604f', 0, h / 2, (left - l) / 2, 0.235, h, left);
+          bricks.part(m, '#88604f', 0, h / 2, (l - right) / 2, 0.235, h, right);
+          bricks.part(m, '#865945', 0, (h + 3.44) / 2, mid - l / 2, 0.235, h - 3.44, 5.62);
+          continue;
+        }
         if (room && i === room.wall) {
           const [a] = relative(room, x, z),
             [b] = relative(room, u, v);
@@ -320,7 +395,7 @@ export function campus(scene, data, lp, clearance) {
           bricks.part(m, '#c88a6b', 0, h / 2, l / 2 - right / 2, 0.25, h, right);
           bricks.part(m, '#c88a6b', 0, (h + 4) / 2, mid - l / 2, 0.25, h - 4, width);
           cube.part(m, '#fff0d2', 0, h, 0, 0.635, 0.277, l + 0.415);
-          for (let y = 2.3; y < h - 0.7; y += 3.76)
+          for (let y = 1.97; y < h - 1; y += 3.6)
             for (let k = 1.7; k < l - 0.9; k += 3.65) {
               if (y < 5 && Math.abs(k - mid) < 2.7) continue;
               cube.part(m, '#3b5564', 0, y, k - l / 2, 0.29, 1.76, 1.91);
@@ -386,7 +461,7 @@ export function campus(scene, data, lp, clearance) {
         if ((c === 0 || c === 3) && l > 8 && h > 5 && cube.count < 14800) {
           for (let k = 0; k < l; k += 3.65) cube.part(m, '#f3e5cb', 0, h / 2, k - l / 2, 0.69, h, 0.21);
         }
-        for (let y = 2.3; y < h - 0.7; y += 3.76) {
+        for (let y = 1.97; y < h - 1; y += 3.6) {
           cube.part(m, '#f2dcbd', 0, y - 0.94, 0, 0.39, 0.17, l);
           for (let k = 1.7; k < l - 0.9; k += 3.65) {
             cube.part(m, '#3b5564', 0, y, k - l / 2, 0.29, 1.76, 1.91);
@@ -485,6 +560,29 @@ export function campus(scene, data, lp, clearance) {
   const gate = { open: 1 };
   function blocked(x, z, cam = false) {
     if (buses.blocked(x, z)) return true;
+    for (const { a, b, dx, dz } of fences) {
+      if (Math.abs(x - a) > 2.45 || Math.abs(z - b) > 2.45) continue;
+      if (Math.abs((x - a) * dx + (z - b) * dz) < 1.92 && Math.abs((x - a) * dz - (z - b) * dx) < 0.47)
+        return true;
+    }
+    for (const hall of corridors) {
+      const [p, q] = hall.uv(x, z);
+      if (Math.abs(p) > 50 || q > 18 || q < -hall.court) continue;
+      if (q > 0 && hall.blocked(x, z)) return true;
+      if (p > 1 && q < -1.8 && q > -6.45) return true;
+      if (hall.id === 1496 && Math.abs(p + 8.43) < 0.8 && q > 8.4 && q < 17.1) return true;
+      if (q < -hall.depth && q > -hall.court) {
+        if (q < -hall.court + 3.94 && p < 4 && p > (hall.id === 1496 ? -26 : -36)) return true;
+        const center = (-hall.court - hall.depth + 3.8) / 2;
+        if (Math.abs(q - center) < 6.95 && [-15, -2.6, 3.08].some((u) => Math.abs(u - p) < 0.68)) return true;
+        if (
+          [-12, -6].some((u) => Math.abs(u - p) < (Math.abs(q - center) < 0.82 ? 2.55 : 1.5)) &&
+          (Math.abs(q - center) < 0.82 || Math.abs(Math.abs(q - center) - 5) < 0.67)
+        )
+          return true;
+        if (p > -16 && p < -10 && Math.abs(q + hall.court - 4.79) < 1.1) return true;
+      }
+    }
     const crossing = passage.at(x, z, 5.85);
     if (crossing) return Math.abs(crossing.side) > 4.92;
     if (!cam && z > -3.25 && z < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
@@ -513,6 +611,8 @@ export function campus(scene, data, lp, clearance) {
             (x - ring[3][0]) * (ring[2][0] - ring[3][0]) + (z - ring[3][1]) * (ring[2][1] - ring[3][1]) >
             59.5 * 97
           );
+        const hall = corridors.find((p) => p.id === id);
+        if (hall && hall.inside(x, z) && !hall.blocked(x, z)) return false;
         if (!room) return true;
         const [u, v] = relative(room, x, z);
         return !((Math.abs(u) < 10.5 && v > -7.2 && v < 7.23) || (Math.abs(u) < 1.28 && v >= 7.1));

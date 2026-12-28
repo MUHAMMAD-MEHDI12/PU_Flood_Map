@@ -24,7 +24,7 @@ export function painter(scene, dynamic = false, capacities = null) {
   const soft = add('soft', new RoundedBoxGeometry(1, 1, 1, 1, 0.22), dynamic ? 2100 : 1200);
   const ball = add('ball', new T.IcosahedronGeometry(0.5, dynamic ? 0 : 1), dynamic ? 1600 : 3200);
   const rod = add('rod', new T.CylinderGeometry(0.5, 0.5, 1, 10), dynamic ? 1200 : 3500);
-  const cap = add('cap', new T.ConeGeometry(0.5, 1, 12), 120);
+  const cap = add('cap', new T.ConeGeometry(0.5, 1, 12), dynamic ? 220 : 120);
   const disc = add('disc', new T.CircleGeometry(0.5, 18), dynamic ? 320 : 800, false);
   const shade = add('shade', new T.CircleGeometry(0.5, 16), 300, false);
   Object.assign(packs.shade.material, { transparent: true, opacity: 0.25, depthWrite: false });
@@ -110,17 +110,34 @@ export function student(p, i, phase, pace = 0, mode = 'walk', rain = false) {
     ride = mode === 'ride',
     joy = mode === 'dance',
     cover = rain && !joy && !seated && !ride;
+  // Match planted foot speed to the ground while the other foot swings forward.
+  const walking = mode === 'walk';
   const c = Math.sin(phase),
-    lift = ride ? 0.22 : seated ? -0.31 : joy ? 0.17 * Math.abs(c) : 0.042 * pace * Math.abs(c);
+    lift = ride
+      ? 0.22
+      : seated
+        ? -0.31
+        : joy
+          ? 0.17 * Math.abs(c)
+          : 0.036 * pace * (walking ? Math.cos(phase) ** 2 : Math.abs(c));
   const h = 0.83 + lift;
   shade('#162232', 0, 0.115, 0, ride ? 0.64 : 0.79, ride ? 1.52 : 0.6, 1, -Math.PI / 2);
   if (ride) scooter(p);
   for (const s of [-1, 1]) {
     const x = s * 0.109,
-      k = c * s * pace;
+      swing = s * Math.cos(phase),
+      k = (walking && swing < 0 ? (2 / Math.PI) * Math.asin(c) : c) * s * pace;
     const hip = [x, h, 0],
       knee = [x, seated ? 0.51 : h - 0.38, -0.055 - 0.17 * k],
-      ankle = [x, 0.144 + (ride ? 0.22 : 0) + Math.max(0, -s * Math.cos(phase)) * 0.145 * pace, 0.31 * -k];
+      ankle = [x, 0.128 + (ride ? 0.22 : 0) + Math.max(0, swing) * 0.139 * pace, -0.32 * k];
+    if (walking) {
+      const dz = ankle[2],
+        dy = h - ankle[1],
+        span = Math.hypot(dz, dy);
+      const bend = Math.sqrt(Math.max(0, 0.391 ** 2 - (span * span) / 4));
+      knee[1] = (h + ankle[1]) / 2 - (bend * dz) / span;
+      knee[2] = dz / 2 - (bend * dy) / span;
+    }
     if (seated) {
       knee[2] = -0.375;
       ankle[2] = -0.395;

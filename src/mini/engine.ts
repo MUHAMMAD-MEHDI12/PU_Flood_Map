@@ -1,3 +1,4 @@
+import { inscription } from './inscription';
 import { medianTrees } from './academic';
 import { architecture, openView, styleBuilding } from './landmarks';
 import { addFacadeSigns, clearOfSigns } from './facadeSigns';
@@ -310,6 +311,18 @@ export class Mini {
         detail.part(frame(-10 - k * 10), '#456f36', 7.87 * s, .48, 0, 1.15, 1.18, 9.94);
       }
     }
+    const plate = document.createElement('canvas');
+    plate.width = 1536;
+    plate.height = 136;
+    inscription(plate.getContext('2d')!, plate.width, plate.height);
+    const ink = new THREE.CanvasTexture(plate);
+    ink.colorSpace = THREE.SRGBColorSpace;
+    const poem = new THREE.Mesh(new THREE.PlaneGeometry(17.82, 1.58),
+      new THREE.MeshBasicMaterial({ map: ink, transparent: true }));
+    poem.rotation.y = Math.PI;
+    poem.position.set(0, 6.95, -0.86);
+    poem.applyMatrix4(gate);
+    this.scene.add(poem);
     detail.part(gate, stone, 0, 6.95, 0, 18.19, 2.08, 1.68);
     detail.part(gate, blue, 0, 8, 0, 19, .64, 2.1);
     detail.part(gate, blue, 0, 6.06, 0, 18.35, .21, 1.89);
@@ -377,7 +390,7 @@ export class Mini {
           trim.part(frame, '#ead5b4', 0, .14, 0, len+.26, .46, .36);
         }
         const nrm = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3(0, 1, 0)).normalize();
-        const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = id === 1317 || id === 1316 ? .25 : id === 1445 ? .75 : id === 1371 ? .5 : id === 1442 || id === 1367 ? .25 : id === 1319 ? .75 : b.h / 12.8;
+        const u0 = along / 13.6, u1 = (along + len) / 13.6, v1 = id === 1317 || id === 1316 ? .25 : id === 1445 ? .75 : id === 1371 ? .5 : id === 1442 || id === 1367 ? .25 : id === 1319 ? .75 : Math.min(3, Math.max(1, Math.round(b.h / 3.6))) / 4;
         along += len;
         for (const [p, u, v] of [[A, u0, 0], [B, u1, 0], [C, u1, v1], [A, u0, 0], [C, u1, v1], [D, u0, v1]] as [THREE.Vector3, number, number][]) {
           wp.push(p.x, p.y, p.z); wn.push(nrm.x, nrm.y, nrm.z); wu.push(u, v); wc.push(col.r, col.g, col.b);
@@ -1102,5 +1115,3 @@ export class Mini {
 }
 
 export { TYPES };
-
-

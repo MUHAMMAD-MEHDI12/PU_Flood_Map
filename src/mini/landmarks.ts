@@ -1,3 +1,4 @@
+import { halls as hallPlans } from './halls';
 import { avenue, departments, doorway } from './academic';
 import * as T from 'three';
 import type { SceneData } from './engine';
@@ -31,9 +32,17 @@ export const views: [string, number, number, number, number][] = [
   ['Library underpass', 4879.8, -1480.6, 4922.4, -1516.75],
   ['South underpass', 4439.6, -2019.6, 4485.45, -2057.8],
   ['Hostel Road', 5141.5, -1706.6, 5158, -1689.3],
+  ['Gate 1 · Inside', 4796.58, -596.2, 4810, -578.77],
+  ['Muhammad Ali Johar Hall 4', 5188.53, -1311.73, 5181.12, -1321.17],
+  ['Sultan Tipu Shaheed Hall 8', 5312.18, -1403.83, 5306.1, -1411.77],
+  ['Hostel Shopping Market', 4919.83, -1705.09, 4909.25, -1718.3],
+  ['Hostel Shopping Center', 4974.14, -1649.78, 4986.96, -1660.99],
+  ['Hall 4 lawn', 5165.68, -1340.84, 5161.05, -1359.8],
+  ['Hall 8 lawn', 5285.41, -1438.76, 5283.62, -1457.08],
   ['Hostel corridor', 5096.65, -1623.99, 5116.78, -1640.45],
 ];
 export function openView(x: number, y: number, r: number) {
+  if (Math.hypot(x - 5161.5, y + 1695) < 6) return false;
   if (Math.hypot(x - 4966, y + 881) < 10) return false;
   if (Math.hypot(x - 4336.7, y + 2174.4) < 12) return false;
   for (const [, a, b, u, v] of views) {
@@ -46,14 +55,15 @@ export function openView(x: number, y: number, r: number) {
 }
 // OSM residential hall relations 16671568–81, 16671674–75 and named halls.
 const halls = new Set([
-  1470, 1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625, 1631, 1612, 1549, 881,
-  1039, 1603, 1617, 905, 1550, 1551, 1431, 1437,
+  1496, 1504, 1470, 1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625, 1631, 1612,
+  1549, 881, 1039, 1603, 1617, 905, 1550, 1551, 1431, 1437,
 ]);
 const heights: Record<number, number> = {
-  1317: 5.68,
-  1341: 5.68,
-  1316: 5.36,
-  1340: 5.36,
+  1510: 4.5,
+  1317: 4.5,
+  1341: 4.5,
+  1316: 4.3,
+  1340: 4.3,
   1371: 9.1,
   1442: 4.92,
   1367: 6.4,
@@ -76,7 +86,11 @@ const heights: Record<number, number> = {
 };
 export function styleBuilding(b: SceneData['buildings'][number], id: number) {
   if (id === 1453) return { ...b, h: 9.06 };
-  return heights[id] || halls.has(id) ? { ...b, h: heights[id] ?? b.h, c: 1 } : b;
+  if (heights[id]) return { ...b, h: heights[id], c: 1 };
+  // Cap ordinary blocks at three storeys. Keep smaller footprints low and
+  // preserve the separate architectural models above.
+  const floors = Math.min(3, Math.max(halls.has(id) ? 2 : 1, Math.round(b.h / 3.6)));
+  return { ...b, h: floors * 3.6, c: halls.has(id) ? 1 : b.c };
 }
 export function plainShell(id: number) {
   return !!heights[id] || halls.has(id);
@@ -134,7 +148,10 @@ export function architecture(
             : key === 'leaf'
               ? new T.IcosahedronGeometry(0.5, 0)
               : new T.CylinderGeometry(0.5, 0.5, 1, 16);
-        const mesh = new Pieces(key === 'box' ? (halls.has(id) ? 750 : 2600) : 460, geo);
+        const mesh = new Pieces(
+          key === 'box' ? (halls.has(id) && !hallPlans.some((p) => p.id === id) ? 750 : 2600) : 460,
+          geo,
+        );
         mesh.castShadow = mesh.receiveShadow = true;
         group.add(mesh);
         shapes.set(key, mesh);
@@ -812,14 +829,14 @@ export function architecture(
     // HBL, OSM way 352383718. Its branch entrance faces the cafeteria.
     const { wall, box, label, path, post, finish } = shop(1316);
     wall(4);
-    box('#e8e1ce', 0, 2.67, 0.53, 17, 5.35, 0.77);
+    box('#e8e1ce', 0, 2.12, 0.53, 17, 4.24, 0.77);
     for (let i = -5; i <= 5; i++) {
-      box('#24464d', i * 1.36, 1.78, 1, 1.27, 3.47, 0.18);
-      box('#78918c', i * 1.36, 2.63, 1.12, 1.27, 0.07, 0.05);
+      box('#24464d', i * 1.36, 1.5, 1, 1.27, 2.94, 0.18);
+      box('#78918c', i * 1.36, 2.29, 1.12, 1.27, 0.07, 0.05);
     }
-    box('#08786e', 0, 4.52, 1.32, 17.24, 1.8, 1.72);
-    label('HBL    •    HABIB BANK', 0, 4.52, 2.205, 14.8, 1.75, '#08786e', '#fffefa');
-    for (const s of [-1, 1]) post('#eee7d8', s * 7.74, 1.91, 1.98, 0.38, 3.82);
+    box('#08786e', 0, 3.61, 1.32, 17.24, 1.38, 1.72);
+    label('HBL    •    HABIB BANK', 0, 3.61, 2.205, 14.8, 1.31, '#08786e', '#fffefa');
+    for (const s of [-1, 1]) post('#eee7d8', s * 7.74, 1.49, 1.98, 0.38, 2.98);
     path(15.5, 4.5, 2.31);
     finish();
   }
@@ -828,11 +845,11 @@ export function architecture(
     // Add a road-facing fascia on the mapped café (OSM way 352383728).
     const { wall, box, label, finish } = shop(1317);
     wall(0, 0.74);
-    box('#1b5246', 0, 4.54, 0.74, 15.61, 1.55, 1.22);
-    label('MAIN CAFETERIA', 0, 4.54, 1.38, 14.7, 1.47, '#1b5246', '#fff2cb');
+    box('#1b5246', 0, 3.81, 0.74, 15.61, 1.31, 1.22);
+    label('MAIN CAFETERIA', 0, 3.81, 1.38, 14.7, 1.22, '#1b5246', '#fff2cb');
     wall(5);
-    box('#1b5246', 0, 4.54, 0.74, 15.61, 1.55, 1.22);
-    label('MAIN CAFETERIA', 0, 4.54, 1.38, 14.7, 1.47, '#1b5246', '#fff2cb');
+    box('#1b5246', 0, 3.81, 0.74, 15.61, 1.31, 1.22);
+    label('MAIN CAFETERIA', 0, 3.81, 1.38, 14.7, 1.22, '#1b5246', '#fff2cb');
     finish();
   }
   {
@@ -981,8 +998,274 @@ export function architecture(
     }
     finish();
   }
+  // Square breeze blocks on the open galleries. A repeating cutout keeps
+  // the actual view through to the recessed doors without thousands of bars.
+  const tileScreen = document.createElement('canvas');
+  tileScreen.width = tileScreen.height = 64;
+  const screenCtx = tileScreen.getContext('2d')!;
+  screenCtx.fillStyle = '#d5cabe';
+  screenCtx.fillRect(0, 0, 64, 64);
+  screenCtx.fillStyle = '#877e74';
+  screenCtx.fillRect(8, 8, 48, 48);
+  screenCtx.clearRect(12, 13, 41, 40);
+  const screen = new T.CanvasTexture(tileScreen);
+  screen.wrapS = screen.wrapT = T.RepeatWrapping;
+  screen.colorSpace = T.SRGBColorSpace;
+  screen.anisotropy = 4;
+  const rail = new T.MeshLambertMaterial({ map: screen, side: T.DoubleSide, alphaTest: 0.46 });
+  function gallery(s: ReturnType<typeof shop>, x: number, y: number, z: number, w: number, h: number) {
+    const geo = new T.PlaneGeometry(w, h);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * Math.round(w * 5), uv.getY(i) * Math.round(h * 5));
+    const panel = new T.Mesh(geo, rail);
+    panel.applyMatrix4(s.matrix.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)));
+    panel.receiveShadow = true;
+    s.group.add(panel);
+  }
+  function park(s: ReturnType<typeof shop>, tyres: Pieces, a: number, b: number, offset: number) {
+    const { box } = s,
+      dark = '#302c2d';
+    for (let x = a + 0.83, j = 0; x < b - 0.38; x += 1.38, j++) {
+      const z = offset + Math.sin(j * 5) * 0.24;
+      for (const sign of [-1, 1]) {
+        tyres.part(s.matrix, '#191d20', x, 0.396, z + 0.693 * sign, 1, 1, 1, 0, Math.PI / 2);
+        box('#afb5b5', x, 0.615, z + 0.55 * sign, 0.09, 0.66, 0.093, -sign * 0.48);
+        for (let i = 0; i < 3; i++) box('#909796', x, 0.396, z + 0.693 * sign, 0.036, 0.51, 0.023, i * 1.047);
+      }
+      box(dark, x, 0.69, z, 0.32, 0.39, 0.64);
+      box(j % 3 ? '#a22921' : '#244354', x, 0.91, z + 0.22, 0.43, 0.294, 0.46, -0.21);
+      box('#232127', x, 0.95, z - 0.35, 0.4, 0.137, 0.74);
+      box('#f4e9bd', x, 1.014, z + 0.69, 0.19, 0.18, 0.12);
+      box(dark, x, 1.13, z + 0.54, 0.72, 0.071, 0.07);
+    }
+  }
+
+  // Shopping Center (OSM 526689373) and Shopping Market (4451509809)
+  // occupy different sides of the same multipart block. Shop order is illustrative.
+  for (const wallId of [13, 22, 16]) {
+    const s = shop(1510),
+      { box, label, path, walkers, finish } = s;
+    const w = s.wall(wallId);
+    const n = Math.floor(w / 5.4),
+      bay = w / n,
+      front = wallId !== 16;
+    path(w, front ? 17 : 8, front ? 8.5 : 4, front ? 0.057 : 0.052);
+    walkers(w / 2 - 1.6, 3.36);
+    box('#e8e0cb', 0, 4.31, 0.78, w, 0.24, 1.58);
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + 0.5) * bay;
+      const color = ['#a92c29', '#226e62', '#184e81', '#b43b23'][i % 4];
+      box('#273737', x, 1.53, 0.19, bay, 3.02, 0.12);
+      box('#dbc8ac', x - bay / 2, 2, 0.66, 0.28, 4, 1.26);
+      box(color, x, 3.56, 0.92, bay - 0.1, 1.12, 1.53);
+      label(
+        i === Math.floor(n / 2) && front
+          ? wallId === 13
+            ? 'SHOPPING MARKET'
+            : 'SHOPPING CENTER'
+          : ['BOOKS', 'TEA & SNACKS', 'GENERAL STORE', 'BAKERY', 'JUICE', 'STATIONERY'][i % 6],
+        x,
+        3.56,
+        1.699,
+        bay - 0.21,
+        0.72,
+        color,
+        '#fff5da',
+      );
+      for (let j = 0; j < 13; j++) {
+        const u = x + ((j - 6) * bay) / 13,
+          stripe = j % 2 ? '#f4e3cd' : color;
+        box(stripe, u, 2.97, 1.82, bay / 13, 0.084, 1.35, 0.25);
+        box(stripe, u, 2.68, 2.46, bay / 13, 0.29, 0.074);
+      }
+      box('#906341', x - 0.69, 0.56, 1.16, bay * 0.54, 1.04, 0.98);
+      for (let row = 0; row < 4; row++) {
+        box('#e6c891', x - 0.69, 1.04 + row * 0.42, 0.68, bay * 0.54, 0.05, 0.59);
+        for (let k = -4; k <= 4; k++) {
+          box(
+            ['#e3a623', '#bc2634', '#efcea0', '#419378', '#2281ab'][(row + i + k + 5) % 5],
+            x - 0.69 + k * 0.269,
+            1.22 + row * 0.42,
+            0.67,
+            0.21,
+            0.3,
+            0.2,
+          );
+        }
+      }
+      box('#fff9d8', x, 2.86, 1.53, 1.76, 0.083, 0.15);
+    }
+    if (front) {
+      const tyres = new Pieces(32, new T.TorusGeometry(0.276, 0.052, 6, 16));
+      s.group.add(tyres);
+      park(s, tyres, -w / 2 + 1, -2, 6.6);
+      park(s, tyres, 3, w / 2 - 1, 6.3);
+      tyres.finish();
+      tyres.computeBoundingSphere();
+    }
+    finish();
+  }
+  for (const plan of hallPlans) {
+    const s = shop(plan.id),
+      { wall, box, post, shrub, label, finish, group } = s;
+    const four = plan.id === 1496,
+      d = plan.depth;
+    const width = wall(plan.front, plan.fraction),
+      left = -width * (1 - plan.fraction),
+      right = width * plan.fraction;
+    const shell = '#d3cfc5',
+      dark = '#383630',
+      green = '#255147';
+    const plant = (x: number, z: number, i: number) => {
+      post(i % 2 ? '#467438' : '#38443a', x, 0.29, z, 0.52, 0.46);
+      post('#558744', x, 0.51, z, 0.57, 0.075);
+      shrub(x, 0.84, z, 0.51, 0.93);
+    };
+    function arcade(a: number, b: number, z: number) {
+      const n = Math.max(1, Math.round((b - a) / 4.1)),
+        bay = (b - a) / n;
+      for (let j = 0; j <= n; j++) {
+        const x = a + j * bay;
+        box(shell, x, 5.43, z + 3.51, 0.31, 10.86, 0.35);
+        if (j === n) break;
+        const mid = x + bay / 2;
+        for (let f = 0; f < 3; f++) {
+          const y = f * 3.6;
+          box('#805f4d', mid, y + 1.8, z + 0.19, bay, 3.6, 0.1);
+          box('#362f2c', mid - 0.63, y + 1.34, z + 0.28, 1.13, 2.6, 0.09);
+          box('#263c40', mid + 0.8, y + 1.85, z + 0.28, 1.11, 1.48, 0.09);
+          box(shell, mid + 0.8, y + 1.85, z + 0.36, 0.058, 1.48, 0.05);
+          if ((j + f) % 3 !== 0) box('#fffde7', mid, y + 3.37, z + 1.89, 1.29, 0.06, 0.14);
+        }
+        if (j % 5 === 2) {
+          post('#aaa8a0', x, 5.42, z + 3.74, 0.113, 10.8);
+          box(j % 2 ? '#253248' : '#ece5d4', mid, 5.02, z + 3.59, 0.77, 1.07, 0.08);
+        }
+      }
+      gallery(s, (a + b) / 2, 1.8, z + 3.51, b - a, 3.25);
+    }
+    function slabs(a: number, b: number, z: number) {
+      const mid = (a + b) / 2;
+      for (let f = 0; f < 3; f++) {
+        const y = (f + 1) * 3.6;
+        box(shell, mid, y, z + 1.89, b - a, 0.32, 3.8);
+        if (f === 2) break;
+        gallery(s, mid, y + 0.62, z + 3.5, b - a, 1);
+        box(shell, mid, y + 1.14, z + 3.5, b - a, 0.12, 0.23);
+      }
+      box(stone, mid, 0.016, z + 1.93, b - a, 0.095, 3.86);
+    }
+    s.path(four ? 15 : 10, four ? 14 : 7, four ? 10.74 : 7.24);
+    box('#999382', (left + right) / 2, 0.028, 5.89, width, 0.048, 4.4);
+    if (four) {
+      box('#4b732e', -8.43, 0.47, 12.83, 0.95, 0.86, 7.85);
+      for (let i = 0; i < 8; i++) shrub(-8.43, 0.88, 9.3 + i, 1.11, 0.65);
+    }
+    slabs(left, right, 0);
+    arcade(left, -3, 0);
+    arcade(3, right, 0);
+    for (const sign of [-1, 1]) {
+      box(shell, sign * 3, 5.32, 1.76, 0.29, 10.63, 3.5);
+      for (let i = 0; i < 7; i++) box('#f0f0e7', sign * (1.73 + i * 0.19), 1.71, 3.49, 0.034, 3.42, 0.055);
+      for (let i = 0; i < 13; i++) box('#f0f0e7', sign * 2.32, 0.15 + i * 0.26, 3.49, 1.22, 0.032, 0.051);
+      for (let i = 0; i < 3; i++) plant(sign * (3.55 + i * 0.86), 4.21, i);
+    }
+    box('#f6f5e9', 0, 3.12, 3.52, 5.86, 0.11, 0.11);
+    box(shell, 0, 3.59, 3.91, 10, 0.77, 0.48);
+    label(
+      four
+        ? 'MAULANA MUHAMMAD ALI JOHAR HALL No.4    مولانا محمد علی جوہر ہال'
+        : 'SULTAN TIPU SHAHEED HALL-8    سلطان ٹیپو شہید ہال',
+      0,
+      3.61,
+      4.17,
+      9.98,
+      0.77,
+      four ? '#126052' : '#fff9e9',
+      four ? '#ffffff' : '#352627',
+    );
+    if (!terrain) {
+      // Ground-floor reception, potted plants, tiled corridor and courtyard.
+      box('#d0c9bc', 0, 0.015, -d / 2, 5.91, 0.12, d + 0.3);
+      box('#e5e3da', 0, 3.52, -d / 2, 6.2, 0.22, d + 0.4);
+      for (let i = -2; i <= 2; i++) box('#978e86', i, 0.077, -d / 2, 0.017, 0.004, d);
+      for (let j = 0; j < d; j++) box('#978e86', 0, 0.077, -j, 5.88, 0.004, 0.019);
+      for (const side of [-1, 1]) {
+        box('#ddd8c9', side * 2.85, 1.72, -d / 2, 0.26, 3.49, d + 0.32);
+        box('#426053', side * 2.68, 0.24, -d / 2, 0.1, 0.46, d);
+        for (let i = 2; i < d; i += 4) {
+          box('#314e4c', side * 2.66, 1.99, -i, 0.09, 1.48, 2.94);
+          box(shell, side * 2.6, 1.99, -i, 0.081, 1.48, 0.075);
+          plant(side * 2.29, -i - 0.67, i / 2);
+        }
+      }
+      for (let k = 0; k < d; k += 3.8) box('#fffef6', 0, 3.33, -k, 1.64, 0.095, 0.22);
+      box('#795239', 1.98, 0.63, -4.12, 1.29, 1.14, 3.92);
+      box('#ae936e', 1.98, 1.23, -4.12, 1.33, 0.08, 4.02);
+      box('#2c383c', 2, 1.57, -4.16, 0.089, 0.53, 0.88);
+      const rear = -plan.court;
+      slabs(four ? -26 : -36, 4, rear);
+      arcade(four ? -26 : -36, 4, rear);
+      const lawnZ = (rear - d + 3.8) / 2;
+      box('#86ac4f', -6, 0.03, lawnZ, 20, 0.052, 16);
+      box('#d1c5ae', 0, 0.042, lawnZ, 2.68, 0.073, plan.court - d - 3.64);
+      for (const xx of [-15, -2.6, 3.08]) {
+        box('#436826', xx, 0.32, lawnZ, 0.74, 0.61, 13.4);
+        for (let j = -6; j <= 6; j++) shrub(xx, 0.62, lawnZ + j, 0.97, 0.54);
+      }
+      for (const xx of [-12, -6]) {
+        s.garden(xx, lawnZ);
+        for (const dy of [-5, 5]) {
+          box(green, xx, 0.54, lawnZ + dy, 2.45, 0.12, 0.6);
+          box(green, xx, 0.88, lawnZ + dy + Math.sign(dy) * 0.28, 2.45, 0.59, 0.09);
+          for (const side of [-1, 1]) post(dark, xx + side, 0.27, lawnZ + dy, 0.09, 0.54);
+        }
+      }
+      // Stair flight at the side of the court with dark handrails.
+      for (let j = 0; j < 18; j++)
+        box('#b5afa6', -15.65 + 0.29 * j, (j + 1) * 0.1, rear + 4.79, 0.302, (j + 1) * 0.2, 1.77);
+      for (const sign of [-1, 1]) {
+        const z = rear + 4.79 + sign * 0.85;
+        box(dark, -13.18, 2.87, z, 6.26, 0.1, 0.1, 0, 0, 0.604);
+        for (let j = 0; j < 18; j += 2) post(shell, -15.65 + 0.29 * j, 0.66 + j * 0.2, z, 0.061, 1.03);
+      }
+      // Walk the gallery lengthwise rather than shuttling across the doorway.
+      group.userData.walkers = {
+        width: (d - 9) / 2,
+        z: 0,
+        covered: true,
+        m: s.matrix
+          .clone()
+          .multiply(new T.Matrix4().makeTranslation(0, 0, -(d + 5) / 2))
+          .multiply(new T.Matrix4().makeRotationY(Math.PI / 2)),
+      };
+    }
+    // Steel motorcycle sheds have a clear break in front of each gate.
+    const tyres = new Pieces(64, new T.TorusGeometry(0.276, 0.052, 6, 16));
+    group.add(tyres);
+    function shed(a: number, b: number) {
+      const m = (a + b) / 2;
+      box('#667b6d', m, 2.94, 5.57, b - a, 0.102, 3.65, 0.064);
+      for (let x = a; x < b; x += 0.27) box('#819082', x, 3, 5.57, 0.046, 0.053, 3.65, 0.064);
+      for (let i = 0; i <= Math.ceil((b - a) / 5); i++) {
+        const x = a + ((b - a) * i) / Math.ceil((b - a) / 5);
+        post(green, x, 1.43, 7.16, 0.114, 2.86);
+        for (const side of [-1, 1])
+          box(green, x + 0.47 * side, 2.51, 7.16, 1.14, 0.076, 0.079, 0, 0, side * 0.57);
+      }
+      park(s, tyres, a, b, 5.47);
+    }
+    shed(four ? -39.5 : -17.5, -6);
+    if (!four) shed(6, 16.7);
+    tyres.finish();
+    tyres.computeBoundingSphere();
+    finish();
+  }
   for (const id of halls) {
-    const { wall, box, window, label, finish, path, walkers } = shop(id);
+    if (hallPlans.some((plan) => plan.id === id)) continue;
+    const s = shop(id);
+    const { wall, box, window, label, finish, path, walkers } = s;
     const { r, h } = data.buildings[id];
     let front = 0,
       max = 0;
@@ -998,7 +1281,7 @@ export function architecture(
     if (id === 1524) front = 13;
     const w = wall(front),
       n = Math.min(24, Math.max(2, Math.floor(w / 4.6))),
-      floors = Math.min(5, Math.max(2, Math.round(h / 3.96)));
+      floors = Math.min(3, Math.max(2, Math.round(h / 3.6)));
     box(stone, 0, 0.016, 1.9, w, 0.082, 3.78);
     if (id === 1523 || id === 1524) {
       const d = id === 1523 ? 20 : 6;
@@ -1009,7 +1292,7 @@ export function architecture(
     box('#cfcac2', 0, 3.63, 1.96, w, 0.34, 3.98);
     for (let i = 0; i <= n; i++) {
       const x = -w / 2 + (w * i) / n;
-      box('#bcc0bc', x, 1.84, 3.62, 0.39, 3.68, 0.43);
+      box('#c8c4bc', x, h / 2, 3.62, 0.33, h, 0.35);
       if (i === n) break;
       const mid = x + (w / n) * 0.5;
       if (i % 2) window(mid, 1.97, 1.86);
@@ -1020,8 +1303,12 @@ export function architecture(
       box('#fffee6', mid, 3.41, 1.77, 1.29, 0.1, 0.16);
       for (let f = 1; f < floors; f++) window(mid, 3.7 + ((f - 0.5) * (h - 3.7)) / (floors - 1), 2.2);
     }
-    for (let f = 1; f < floors; f++)
-      box(cream, 0, 3.72 + (f * (h - 3.72)) / (floors - 1), 0.31, w, 0.21, 0.67);
+    for (let f = 1; f < floors; f++) {
+      const y = 3.72 + ((f - 1) * (h - 3.72)) / (floors - 1);
+      gallery(s, 0, y + 0.57, 3.57, w, 1);
+      box(cream, 0, y + 1.09, 3.57, w, 0.1, 0.27);
+      box(stone, 0, 3.72 + (f * (h - 3.72)) / (floors - 1), 1.94, w, 0.25, 3.92);
+    }
     if (id === 1470 || id === 1523 || id === 1524)
       label(
         id === 1470

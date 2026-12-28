@@ -217,6 +217,13 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
                       : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
                         ? -0.041
                         : 0.038;
+        if (focus?.[0] === 'Gate 1 · Inside') {
+          pitch = -0.136;
+          framing = [x, z, 1.36];
+        } else if (focus?.[0]?.endsWith('Hall 4') || focus?.[0]?.endsWith('Hall 8')) {
+          pitch = -0.084;
+          framing = [x, z, 1.03];
+        }
         overview = false;
         info();
         return true;
@@ -574,7 +581,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         if (!cycling || path.length) heading = Math.atan2(oldX - x, oldZ - z);
         if ((moving || path.length) && !drag) follow = true;
         if (cycling) distanceRidden += travelled * (f < 0 && !path.length ? -1 : 1);
-        phase += Math.min(dt * 15, travelled * 4.27);
+        phase += Math.min(dt * 15, (travelled * Math.PI) / 0.64);
       }
     }
     const actualSpeed = travelled / Math.max(dt, 0.0001);
@@ -628,7 +635,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const height = view === 1 ? (cycling ? 1.69 : ride ? 1.89 : 1.62) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
-      clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) ? 3.48 : 4.81) : 52),
+      clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) ? 3.48 : 3.66) : 52),
       z + range * dz,
     );
     const pathLevel = world.passage.at(x, z);
@@ -654,7 +661,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       z,
       face,
       phase,
-      Math.min(1, actualSpeed / 1.8),
+      Math.min(1, actualSpeed),
       ride,
       rain,
       time,

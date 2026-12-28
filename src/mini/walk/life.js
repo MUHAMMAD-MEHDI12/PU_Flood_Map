@@ -1,26 +1,19 @@
+import { pedestrians } from './pedestrians';
 import { cycle } from './cycle';
 import { student, vehicle, painter } from './models';
 import { bearing, local } from './ground';
 import { TrafficSim } from '../traffic';
-import { inside } from './places';
+import { corridors, inside } from './places';
 
 export function life(scene, data, world, low) {
   const p = painter(scene, true);
   const traffic = new TrafficSim(data.roads, low ? 115 : 210);
   traffic.spawn(traffic.target(), true);
-  const crowd = Array.from({ length: low ? 34 : 43 }, (_, j) => ({
-    x: (j % 2 ? 1 : -1) * (5.12 + (j % 3) * 0.32),
-    z: 10 - ((j * 43) % 126),
-    id: j + 1,
-    dir: j % 4 < 2 ? -1 : 1,
-    v: 1.16 + 0.125 * (j % 5),
-    phase: j * 7,
-    run: j % 6 === 0,
-    play: j % 6 === 3,
-  }));
-  let pool = [],
-    prev = -1,
-    acc = 0;
+  const walk = pedestrians(world, low);
+  const shelterGroups = [-49.05, -89.1].flatMap((target) =>
+    [-1, 1].map((side) => ({ target, side, run: 0 })),
+  );
+  let acc = 0;
   // Extra traffic along the entrance road, aligned with the two left-hand lanes.
   const arrivals = [
     { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#f6e5bb', v: 5.3 },
@@ -81,42 +74,47 @@ export function life(scene, data, world, low) {
       } else student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
     }
     world.places.draw(p, t, x, z);
-    if (Math.abs(x) < 114 && z < 99 && z > -211) {
-      for (const o of crowd) {
-        const run = o.run && rain,
-          play = o.play && rain;
-        const shelter = o.id % 12 === 1 ? -36 : -78;
-        let dx = 0,
-          dz = o.dir * o.v,
-          mode = 'walk';
-        if (run) {
-          const tx = Math.abs(o.z - shelter) < 1 ? -6.07 - Math.floor(o.id / 12) * 0.38 : -5.54,
-            tz = shelter;
-          const d = Math.hypot(tx - o.x, tz - o.z);
-          dx = (tx - o.x) * Math.min(4.42 / Math.max(d, 0.01), 5);
-          dz = (tz - o.z) * Math.min(4.42 / Math.max(d, 0.01), 5);
-        } else if (play) {
-          mode = 'dance';
-          dz = 0;
-        } else if (o.x < -5.7) {
-          dx = 3;
-          dz = 0;
+    if (!rain)
+      for (const hall of corridors) {
+        const center = (-hall.court - hall.depth + 3.8) / 2;
+        for (const side of [-1, 1]) {
+          const xx = side < 0 ? -6 : -12;
+          const [u, v] = hall.point(xx, center + side * 5);
+          if (Math.hypot(u - x, v - z) > 41 || tooClose(u, v)) continue;
+          const [a, b] = hall.point(xx, center);
+          p.place(u, v, Math.atan2(u - a, v - b), 0.075);
+          student(p, side < 0 ? 6 : 15, t * 1.62, 0, side < 0 ? 'read' : 'type');
+          if (side < 0) {
+            for (const leaf of [-1, 1])
+              p.box('#faf2dd', leaf * 0.116, 0.817, -0.48, 0.24, 0.038, 0.313, -0.22, 0, 0.11 * leaf);
+          } else {
+            p.box('#738089', 0, 0.806, -0.48, 0.55, 0.04, 0.39);
+            p.box('#667487', 0, 0.993, -0.676, 0.546, 0.35, 0.045, -0.12);
+            p.box('#95d6e8', 0, 0.993, -0.647, 0.505, 0.305, 0.014, -0.12);
+          }
         }
-        if (o.z > 12) o.dir = -1;
-        if (o.z < -118) o.dir = 1;
-        o.x += dx * dt;
-        o.z += dz * dt;
-        const speed = Math.hypot(dx, dz);
-        o.phase += dt * (play ? 5 : Math.min(13, speed * 5.84));
-        if (
-          tooClose(o.x, o.z) ||
-          Math.hypot(x - o.x, z - o.z) < 0.82 ||
-          world.blocked(o.x, o.z) ||
-          Math.hypot(o.x - x, o.z - z) > (low ? 40 : 68)
-        )
-          continue;
-        p.place(o.x, o.z, play ? t * 1.38 : Math.atan2(-dx, -dz), 0.055, 0.89 + (o.id % 5) * 0.029);
-        student(p, o.id, o.phase, Math.min(1, speed * 0.712), mode, rain && (!run || speed < 0.2));
+      }
+    if (Math.abs(x) < 114 && z < 99 && z > -211) {
+      for (const o of shelterGroups) {
+        const old = o.run;
+        o.run = Math.min(1, Math.max(0, o.run + dt * (rain ? 0.78 : -0.44)));
+        const v = o.target + o.side * (4 - 4 * o.run),
+          u = o.side * 6.5;
+        const id = o.side + (o.target < -60 ? 7 : 23);
+        if (!tooClose(u, v) && Math.hypot(x - u, z - v) > 0.78) {
+          p.place(
+            u,
+            v,
+            o.run === 1 ? (o.side * Math.PI) / 2 : (rain ? o.side > 0 : o.side < 0) ? 0 : Math.PI,
+            0.057,
+          );
+          student(p, id, (o.run * 4 * Math.PI) / 0.64, o.run === old ? 0 : 1, 'walk');
+        }
+        const danceZ = o.target - o.side * 4.23;
+        if (!tooClose(u, danceZ) && Math.hypot(x - u, z - danceZ) > 0.78) {
+          p.place(u, danceZ, rain ? t * 1.16 : (o.side * Math.PI) / 2, 0.056);
+          student(p, id + 5, t * 5, rain ? 1 : 0, rain ? 'dance' : 'walk');
+        }
       }
       for (const a of arrivals) {
         const distance = a.s * (z - a.z),
@@ -156,64 +154,11 @@ export function life(scene, data, world, low) {
       p.place(u, v, s > 0 ? 0 : Math.PI, 0.052, Math.max(0.001, size * 0.96));
       cycle(p, t * 3.5);
     }
-    for (const { start, dir, width, covered } of world.promenades) {
-      if (Math.hypot(x - start.x, z - start.z) > width + 54) continue;
-      for (let i = 0; i < Math.min(10, 2 + width * 0.22); i++) {
-        const f = ((t * (1.13 + 0.12 * (i % 4))) / (4 * width) + i * 0.381) % 1;
-        const dx = width * (1 - 4 * Math.abs(f - 0.5)),
-          dz = f < 0.5 ? 0.48 : -0.48;
-        const a = start.x + dx * dir.x + dz * dir.z,
-          b = start.z + dx * dir.z - dz * dir.x;
-        if (tooClose(a, b) || world.blocked(a, b) || Math.hypot(x - a, z - b) < 1.16) continue;
-        p.place(a, b, Math.atan2(dir.x, dir.z) + (f < 0.5 ? Math.PI : 0), 0.056, 0.97);
-        student(p, i + 16, t * (6 + (i % 4)) + i, 0.78, 'walk', rain && !covered);
-      }
-    }
-    if (t - prev > 0.52 || prev < 0) {
-      pool = world.paths
-        .filter((r) => {
-          const d = Math.min(r.l, Math.max(0, (x - r.x) * r.dx + (z - r.z) * r.dz));
-          return r.l > 12 && Math.hypot(x - r.x - d * r.dx, z - r.z - d * r.dz) < 74;
-        })
-        .slice(0, 24);
-      prev = t;
-    }
-    for (const r of pool)
-      for (let j = 0; j < Math.min(19, Math.ceil(r.l / 12) + 2); j++) {
-        const id = Math.abs(Math.round(r.x + r.z)) + j,
-          s = j % 2 ? 1 : -1;
-        const f = (id * 0.773 + (t * (1.12 + (j % 6) * 0.128)) / (r.l * 2)) % 1,
-          d = r.l * (1 - Math.abs(2 * f - 1)),
-          off = s * (r.w + 0.866);
-        const a = r.x + d * r.dx + off * r.dz,
-          b = r.z + d * r.dz - off * r.dx;
-        if (
-          p.packs.soft.count > 1650 ||
-          world.passage.at(a, b) ||
-          tooClose(a, b) ||
-          (Math.abs(a) < 14 && b < 17 && b > -119) ||
-          Math.hypot(a - x, b - z) > (low ? 38 : 58) ||
-          world.blocked(a, b)
-        )
-          continue;
-        p.place(a, b, r.a + (f < 0.5 ? Math.PI : 0), 0.034, 0.95);
-        student(p, (id % 67) + 1, t * (6 + (j % 5)) + id, 0.79, 'walk', rain);
-      }
-    for (const q of world.passage.passages) {
-      if (Math.hypot(x - q.x, z - q.z) > 135) continue;
-      const len = q.half + 37;
-      for (let i = 0; i < 16; i++) {
-        const f = (i * 0.347 + (t * (1.26 + 0.09 * (i % 4))) / (4 * len)) % 1;
-        const side = i % 2 ? 4.48 : -4.48,
-          run = len * (1 - 4 * Math.abs(f - 0.5));
-        const u = q.x + side * q.dz + run * q.dx,
-          v = q.z - side * q.dx + run * q.dz;
-        if (Math.hypot(x - u, z - v) > 66 || tooClose(u, v)) continue;
-        const level = world.passage.at(u, v);
-        p.place(u, v, q.angle + (f < 0.5 ? Math.PI : 0), level.floor + 0.24);
-        student(p, i + 7, t * 7 + i, 0.79, 'walk', rain && !level.covered);
-      }
-    }
+    walk(x, z, t, (u, v, angle, height, size, id, stride, covered) => {
+      if (p.packs.soft.count > 1650 || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
+      p.place(u, v, angle, height, size);
+      student(p, id, stride, 1, 'walk', rain && !covered);
+    });
     acc += dt * (rain ? 0.72 : 1);
     while (acc >= 0.04) {
       traffic.step(0.04);

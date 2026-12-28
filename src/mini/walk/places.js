@@ -1,4 +1,5 @@
 import { classroomAt, fitTeaching } from './teaching';
+import { inscription } from '../inscription';
 import { entrance } from './entrance';
 import * as T from 'three';
 import { painter, student, scooter } from './models';
@@ -8,7 +9,9 @@ export const rooms = [
   { name: 'Main Cafeteria', x: -398.7, z: -237.5, angle: Math.PI / 2, ids: [1317, 1341], wall: 4 },
   { name: 'Administration Block', x: -205, z: -268, angle: 0, ids: [1313], wall: 16 },
 ];
+export const corridors = [];
 export const roomAt = (x, z) =>
+  corridors.find((r) => r.inside(x, z)) ||
   classroomAt(x, z) ||
   rooms.find((r) => {
     const [u, v] = relative(r, x, z);
@@ -119,7 +122,7 @@ export function landmarks(scene, obstacles) {
       const z = -9 - i * 10.6;
       for (const side of [0, 1])
         trees.push([
-          s * (10 + side * 6 + 0.5 * Math.sin(i * 3.87)),
+          s * ((i < 3 ? 15 : 10) + side * 6 + 0.5 * Math.sin(i * 3.87)),
           z + side * 6,
           4.4 + (i % 3) * 0.5,
           i * 3 + (s + 1) + side,
@@ -131,10 +134,9 @@ export function landmarks(scene, obstacles) {
   box(blue, 0, 6.064, 0, 18.37, 0.205, 1.89);
   box(navy, 0, 7.98, 0, 18.76, 0.486, 2.02);
   box(blue, 0, 8.29, 0, 19.04, 0.18, 2.21);
-  for (const a of [0, Math.PI]) {
-    sign(0, 7, Math.cos(a) * 0.848, 16.69, 1.212, a, 'UNIVERSITY OF THE PUNJAB', null, navy);
-    sign(0, 6.366, Math.cos(a) * 0.849, 2.95, 0.4, a, 'ESTD. 1882', null, navy);
-  }
+  sign(0, 7, 0.848, 16.69, 1.212, 0, 'UNIVERSITY OF THE PUNJAB', null, navy);
+  sign(0, 6.366, 0.849, 2.95, 0.4, 0, 'ESTD. 1882', null, navy);
+  panel(0, 6.95, -0.852, 17.82, 1.58, Math.PI, inscription);
   // Crown and ornamental scrollwork over the lintel
   panel(0, 9.122, 0.05, 6.24, 1.535, 0, (g, w, h) => {
     g.translate(w / 2, h);
@@ -236,18 +238,21 @@ export function landmarks(scene, obstacles) {
     const barrier = (u, v, w, d) => block(...fit(r, u, v), angle ? d : w, angle ? w : d);
     place(x, z, angle);
     const wall = i ? '#b77558' : '#d9bd94';
+    const ceiling = i ? 5.46 : 4.29;
+    const lintel = i ? 3.86 : 3.08;
+    const fascia = lintel + 0.73;
     box('#f4e4ca', 0, 0.016, 0, 21.4, 0.112, 14.7);
-    box(wall, 0, 2.73, -7.42, 21.5, 5.46, 0.23);
+    box(wall, 0, ceiling / 2, -7.42, 21.5, ceiling, 0.23);
     barrier(0, -7.42, 21.5, 0.25);
-    box('#f0d8ad', 0, 5.47, 0, 21.7, 0.339, 14.9);
-    for (let j = -10; j <= 10; j += 2) box(wood, j, 5.227, 0, 0.086, 0.182, 14.72);
+    box('#f0d8ad', 0, ceiling, 0, 21.7, 0.339, 14.9);
+    for (let j = -10; j <= 10; j += 2) box(wood, j, ceiling - 0.24, 0, 0.086, 0.182, 14.72);
     for (const s of [-1, 1]) {
-      box(wall, 10.72 * s, 2.74, 0, 0.24, 5.46, 14.84);
+      box(wall, 10.72 * s, ceiling / 2, 0, 0.24, ceiling, 14.84);
       barrier(10.72 * s, 0, 0.3, 14.84);
       barrier(6.15 * s, 7.39, 9.14, 0.26);
-      box(wall, 6.15 * s, 2.74, 7.39, 9.14, 5.46, 0.21);
-      for (let k = -8; k <= 8; k += 4) box('#ffffed', k, 5.224, 3 * s, 1.44, 0.145, 0.663);
-      box(teal, s * 1.65, 2.07, 7.94, 0.22, 4.14, 1.54);
+      box(wall, 6.15 * s, ceiling / 2, 7.39, 9.14, ceiling, 0.21);
+      for (let k = -8; k <= 8; k += 4) box('#ffffed', k, ceiling - 0.24, 3 * s, 1.44, 0.145, 0.663);
+      box(teal, s * 1.65, lintel / 2, 7.94, 0.22, lintel, 1.54);
     }
     // Continuous tiled path through the open entrance and seating area.
     for (let row = 0; row < 18; row++) {
@@ -258,10 +263,10 @@ export function landmarks(scene, obstacles) {
       }
     }
     for (const s of [-1, 1]) {
-      box(cream, 2.06 * s, 1.94, 8.15, 0.37, 3.88, 0.89);
+      box(cream, 2.06 * s, lintel / 2, 8.15, 0.37, lintel, 0.89);
       box('#96765d', 2.06 * s, 0.3, 8.15, 0.51, 0.6, 1);
-      box('#1e4141', s * 1.48, 1.88, 8.22, 0.075, 3.74, 1.41);
-      for (let j = 0; j < 3; j++) box('#718d91', s * 1.44, 0.8 + j, 8.22, 0.04, 0.86, 1.15);
+      box('#1e4141', s * 1.48, lintel / 2, 8.22, 0.075, lintel, 1.41);
+      for (let j = 0; j < 3; j++) box('#718d91', s * 1.44, 0.68 + 0.84 * j, 8.22, 0.04, 0.75, 1.15);
       rod('#c29654', s * 1.355, 1.35, 8.71, 0.048, 0.58, 0.048);
       const u = s * 3.28;
       rod('#a95638', u, 0.41, 9.38, 0.86, 0.75, 0.86);
@@ -279,10 +284,10 @@ export function landmarks(scene, obstacles) {
         );
       barrier(u, 9.38, 0.9, 0.9);
     }
-    box('#604e42', 0, 3.86, 8.27, 13.22, 0.2, 1.79);
-    box(cream, 0, 4.59, 8.62, 13, 1.27, 0.29);
+    box('#604e42', 0, lintel, 8.27, 13.22, 0.2, 1.79);
+    box(cream, 0, fascia, 8.62, 13, 1.27, 0.29);
     const [frontX, frontZ] = fit(r, 0, 8.78);
-    sign(frontX, 4.59, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'MAIN CAFETERIA', cream, navy);
+    sign(frontX, fascia, frontZ, 11.5, 1.05, angle, i ? 'ADMINISTRATION' : 'MAIN CAFETERIA', cream, navy);
     box(teal, 0, 0.604, -5.51, 17, 1.1, 1.42);
     box(cream, 0, 1.16, -5.51, 17.27, 0.114, 1.52);
     // Timber panels and shelves along the service desk.
@@ -290,8 +295,8 @@ export function landmarks(scene, obstacles) {
     for (const s of [-1, 1]) {
       box(wood, 10.51 * s, 1.17, -0.5, 0.22, 2.35, 12);
       for (let k = -5; k <= 5; k += 2) {
-        box(cream, 10.36 * s, 3.45, k, 0.12, 1.46, 1.41);
-        box(k % 3 ? '#467b77' : '#d69f54', 10.25 * s, 3.45, k, 0.115, 1.24, 1.17);
+        box(cream, 10.36 * s, 3.19, k, 0.12, 1.46, 1.41);
+        box(k % 3 ? '#467b77' : '#d69f54', 10.25 * s, 3.19, k, 0.115, 1.24, 1.17);
       }
       for (let k = 0; k < 3; k++) {
         box(wood, 7.41 * s, 1.95 + k * 0.8, -7.07, 3.99, 0.108, 0.71);
@@ -310,7 +315,7 @@ export function landmarks(scene, obstacles) {
     for (let k = -10; k < 11; k += 1.5) box('#dac9ac', k, 0.074, 0, 0.014, 0.003, 14.7);
     for (let k = -7; k < 8; k += 1.5) box('#dac9ac', 0, 0.074, k, 21.3, 0.003, 0.014);
     const light = new T.PointLight('#ffdfb6', 17, 17, 1.57);
-    light.position.set(x, 4.2, z);
+    light.position.set(x, ceiling - 0.65, z);
     scene.add(light);
     barrier(0, -5.51, 17, 1.65);
     const [sx, sz] = fit(r, 0, -7.27);
@@ -352,7 +357,16 @@ export function landmarks(scene, obstacles) {
   place(0, 0);
   for (let j = 0; j < 8; j++) {
     const z = -9 - j * 13.35;
-    if (j === 3 || j === 6) continue;
+    if (j === 3 || j === 6) {
+      for (const side of [-1, 1]) {
+        box(teal, side * 6.51, 2.79, z, 1.54, 0.16, 4.12);
+        for (const end of [-1, 1]) {
+          box(dark, side * 7, 1.38, z + 1.93 * end, 0.1, 2.76, 0.1);
+          block(side * 7, z + 1.93 * end, 0.1, 0.1);
+        }
+      }
+      continue;
+    }
     for (const s of [-1, 1]) {
       const x = s * 6.38;
       for (let k = 0; k < 5; k++) box(wood, x + 0.124 * k * s, 0.494, z, 0.11, 0.07, 2.64);

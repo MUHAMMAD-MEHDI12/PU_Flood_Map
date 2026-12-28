@@ -166,7 +166,6 @@ export class Students {
       q = new THREE.Quaternion(),
       s = new THREE.Vector3(1.35, 1.35, 1.35),
       up = new THREE.Vector3(0, 1, 0);
-    const t = performance.now() / 1000;
     this.body.count = this.head.count = shown;
     for (let i = 0; i < shown; i++) {
       const w = this.walkers[i],
@@ -192,7 +191,8 @@ export class Students {
         hy = ((y1 - y0) / L) * w.dir;
       const x = x0 + (x1 - x0) * f - hy * w.off * w.dir,
         y = y0 + (y1 - y0) * f + hx * w.off * w.dir;
-      const stride = Math.sin(t * 4.6 * w.v + w.ph);
+      w.ph = (w.ph + dt * 4.6 * w.v) % (2 * Math.PI);
+      const stride = Math.sin(w.ph);
       const bob = Math.abs(stride) * 0.055;
       q.setFromAxisAngle(up, Math.atan2(hy, hx) + Math.PI / 2);
       m.compose(this.mini.w(x, y, this.mini.H(x, y) + bob), q, s);

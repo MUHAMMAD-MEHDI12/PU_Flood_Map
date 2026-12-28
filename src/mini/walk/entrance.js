@@ -191,7 +191,41 @@ export function entrance(p, panel, sign, block) {
         g.fill();
       });
     else sign(x, 1.8, -51.46, 1.36, 0.86, 0, 'Keep left', ivory, ink);
-    box('#19568e', x, 1.56, -65, 1.28, 2.82, 2.32);
+    // Outbound side of the checkpoint, facing the approach from campus.
+    box('#283747', x, 1.57, -66.18, 0.91, 2.63, 0.08);
+    for (const edge of [-1, 1]) box(ivory, x + edge * 0.49, 1.57, -66.22, 0.084, 2.67, 0.071);
+    box(ivory, x, 2.9, -66.22, 1.06, 0.1, 0.07);
+    box('#7b9ba4', x, 1.98, -66.24, 0.72, 1.02, 0.05);
+    box(ink, x, 1.53, -72.4, 0.092, 3.1, 0.092);
+    panel(x, 3.09, -72.5, 1.21, 1.21, Math.PI, (g, w, h) => {
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = ((i + 0.5) * Math.PI) / 4;
+        g.lineTo(w * (0.5 + 0.49 * Math.cos(a)), h * (0.5 + 0.49 * Math.sin(a)));
+      }
+      g.closePath();
+      g.fillStyle = '#b8192e';
+      g.fill();
+      g.strokeStyle = ivory;
+      g.lineWidth = w * 0.022;
+      g.stroke();
+      g.fillStyle = ivory;
+      g.font = 'bold ' + w * 0.286 + 'px Arial';
+      g.textAlign = 'center';
+      g.fillText('STOP', w / 2, h * 0.602);
+    });
+    sign(x, 2.19, -72.49, 1.44, 0.48, Math.PI, 'Prove Your Identity', ivory, ink);
+    sign(x, 1.67, -72.49, 1.44, 0.48, Math.PI, 'Switch Off Head Light', ivory, ink);
+    for (let k = 0; k < 5; k++) box('#e9ba51', x, 0.058, -74 - k * 0.74, 1.14, 0.01, 0.1, 0, 0.51);
+    if (!side) {
+      block(0, -84, 0.14, 12);
+      for (const y of [0.5, 0.99]) box('#97a3aa', 0, y, -84, 0.103, 0.095, 12);
+      for (let j = 0; j <= 6; j++) {
+        box('#596673', 0, 0.51, -78 - 2 * j, 0.091, 1.02, 0.091);
+        box('#ffae34', 0, 0.78, -78 - 2 * j, 0.103, 0.16, 0.103);
+      }
+    }
+    box('#183c91', x, 1.56, -65, 1.28, 2.82, 2.32);
     box('#11487f', x, 3, -65, 1.47, 0.28, 2.55);
     for (const s of [-1, 1]) {
       box('#2b4959', x + s * 0.645, 1.94, -65, 0.055, 1.2, 2.09);
