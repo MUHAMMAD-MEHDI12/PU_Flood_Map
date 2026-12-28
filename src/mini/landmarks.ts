@@ -1,4 +1,4 @@
-import { halls as hallPlans } from './halls';
+import { halls as hallPlans, hostelGate } from './halls';
 import { avenue, departments, doorway } from './academic';
 import * as T from 'three';
 import type { SceneData } from './engine';
@@ -22,7 +22,9 @@ export const views: [string, number, number, number, number][] = [
   ['Department avenue', 4977.8, -1047.1, 4910.5, -1127.7],
   ['IBA', 4230, -2168.4, 4213.4, -2184.25],
   ['Jamia Masjid', 4712, -1613, 4660, -1620.5],
-  ['Examination Centre', 5044.4, -926.8, 5034.1, -939.95],
+  ['Examination Centre', 4965.05, -877.05, 4967.95, -893.8],
+  ['Masjid Near Faisal Auditorium', 5041.53, -930.53, 5034.1, -939.95],
+  ['PU Health Centre', 5315.05, -1132.28, 5326.55, -1135.7],
   ['Examination Halls', 3698.7, -794.5, 3692.5, -819.84],
   ['Space Science', 3578, -2084, 3564.55, -2072.2],
   ['Agricultural Sciences ≈', 3968.85, -1888.55, 3954.65, -1902.63],
@@ -33,15 +35,24 @@ export const views: [string, number, number, number, number][] = [
   ['South underpass', 4439.6, -2019.6, 4485.45, -2057.8],
   ['Hostel Road', 5141.5, -1706.6, 5158, -1689.3],
   ['Gate 1 · Inside', 4796.58, -596.2, 4810, -578.77],
-  ['Muhammad Ali Johar Hall 4', 5188.53, -1311.73, 5181.12, -1321.17],
-  ['Sultan Tipu Shaheed Hall 8', 5312.18, -1403.83, 5306.1, -1411.77],
+  ['Hostel Gate · Halls 4 & 8', 5291.3, -1519.4, 5283.2, -1512.73],
+  ['Muhammad Ali Johar Hall 4', 5131.06, -1389.86, 5138.45, -1380.41],
+  ['Sultan Tipu Shaheed Hall 8', 5258.08, -1493.72, 5265.37, -1484.18],
+  ['Allama Muhammad Iqbal Hall 3', 5137.78, -1400.13, 5130.1, -1409.35],
+  ['Aurangzeb Alamgir Hall 7', 5238.35, -1481.02, 5230.8, -1490.35],
+  ['Liaqat Ali Khan Hall 9', 5300.89, -1391.64, 5308.3, -1382.2],
+  ['Salah-Ul-Din Ayubi Hall 11', 5220.83, -1326.16, 5228.15, -1316.65],
   ['Hostel Shopping Market', 4919.83, -1705.09, 4909.25, -1718.3],
   ['Hostel Shopping Center', 4974.14, -1649.78, 4986.96, -1660.99],
-  ['Hall 4 lawn', 5165.68, -1340.84, 5161.05, -1359.8],
-  ['Hall 8 lawn', 5285.41, -1438.76, 5283.62, -1457.08],
+  ['Hall 4 lawn', 5159.41, -1353.64, 5161.3, -1339.88],
+  ['Hall 8 lawn', 5286.02, -1457.17, 5287.75, -1443.39],
   ['Hostel corridor', 5096.65, -1623.99, 5116.78, -1640.45],
 ];
 export function openView(x: number, y: number, r: number) {
+  const east = x - 5166.9,
+    north = y + 1417;
+  const along = -0.818 * east + 0.575 * north;
+  if (along >= -1 && along <= 58 && Math.abs(0.575 * east + 0.818 * north) < 6.3) return false;
   if (Math.hypot(x - 5161.5, y + 1695) < 6) return false;
   if (Math.hypot(x - 4966, y + 881) < 10) return false;
   if (Math.hypot(x - 4336.7, y + 2174.4) < 12) return false;
@@ -55,8 +66,8 @@ export function openView(x: number, y: number, r: number) {
 }
 // OSM residential hall relations 16671568–81, 16671674–75 and named halls.
 const halls = new Set([
-  1496, 1504, 1470, 1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625, 1631, 1612,
-  1549, 881, 1039, 1603, 1617, 905, 1550, 1551, 1431, 1437,
+  1496, 1504, 1483, 1502, 1470, 1523, 1524, 1477, 1657, 1633, 1538, 1537, 1646, 1588, 1642, 1590, 1586, 1625,
+  1631, 1612, 1549, 881, 1039, 1603, 1617, 905, 1550, 1551, 1431, 1437,
 ]);
 const heights: Record<number, number> = {
   1510: 4.5,
@@ -67,8 +78,10 @@ const heights: Record<number, number> = {
   1371: 9.1,
   1442: 4.92,
   1367: 6.4,
-  1319: 8.97,
-  1315: 6.5,
+  1315: 8.97,
+  1319: 6.5,
+  1713: 7.2,
+  1708: 10.8,
   737: 5.9,
   698: 5.6,
   1556: 5.9,
@@ -482,9 +495,111 @@ export function architecture(
     walkers(16, 4.2);
     finish();
   }
-  // Small mosque locations follow the digitised polygons. The architecture is illustrative.
+  // OSM node 526681507 sits within footprint 1713. The road is just
+  // seven metres from its front, so keep the covered entry behind the kerb.
+  {
+    const { wall, box, post, label, window, lattice, shrub, path, walkers, finish } = shop(1713);
+    const teal = '#146860',
+      white = '#f3eee0',
+      blue = '#226389';
+    for (const side of [0, 1, 2, 3, 5]) {
+      const width = wall(side);
+      const n = Math.max(1, Math.round(width / 4.5)),
+        span = width / n;
+      box('#ad6354', 0, 3.58, 0.112, width, 7.16, 0.24);
+      for (const y of [0.36, 3.58, 7.15]) box(white, 0, y, 0.29, width + 0.15, 0.28, 0.58);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5 - n / 2) * span;
+        box(white, x - span / 2, 3.62, 0.265, 0.23, 7.25, 0.51);
+        if (side === 3 && Math.abs(x) < 1) continue;
+        for (const y of [1.89, 5.46]) {
+          if ((i === 0 || i === n - 1) && span > 3.6) lattice(x, y, 0.31, span - 0.56, 2.86);
+          else {
+            window(x, y, span * 0.71, 0.32);
+            box(cream, x, y + 0.5, 0.425, span * 0.71, 0.06, 0.08);
+            for (const s of [-1, 1]) box(white, x + s * span * 0.22, y, 0.42, 0.06, 1.86, 0.07);
+          }
+        }
+      }
+    }
+    wall(3);
+    box('#193d47', 0, 1.55, 0.35, 4.24, 3, 0.18);
+    for (const s of [-1, 1]) {
+      box('#366070', s * 0.71, 1.51, 0.48, 1.36, 2.69, 0.11);
+      box(white, s * 0.71, 1.12, 0.58, 1.37, 0.073, 0.078);
+      post(white, s * 0.14, 1.32, 0.65, 0.06, 0.55);
+      post(blue, s * 3.55, 1.58, 2.82, 0.16, 3.16);
+      box('#dfded1', s * 3.16, 0.41, 2.2, 0.69, 0.69, 0.69);
+      shrub(s * 3.16, 1, 2.2, 0.9, 1.15);
+      for (let j = 0; j < 12; j++) shrub(s * (4.5 + j * 1.18), 0.56, 1.19, 1.56, 1.02);
+      box(teal, s * 1.42, 0.61, 1.89, 0.066, 0.074, 2.98, 0.068);
+      for (const z of [0.66, 2, 3.28]) post(teal, s * 1.42, 0.36, z, 0.055, 0.75);
+    }
+    box(stone, 0, 0.12, 1.86, 2.94, 0.18, 3.06, 0.06);
+    box(blue, 0, 3.15, 1.65, 8.3, 0.16, 3.5, 0.035);
+    for (let i = -18; i <= 18; i++) box('#6c9fb1', i * 0.225, 3.25, 1.65, 0.042, 0.046, 3.47, 0.035);
+    box(white, 0, 3.58, 3.35, 8.44, 1.19, 0.22);
+    label('PU HEALTH CENTRE', 0.54, 3.58, 3.48, 7.15, 1.05, teal, '#ffffff');
+    for (const size of [0.22, 0.82]) box(teal, -3.6, 3.58, 3.49, size, 1.04 - size, 0.08);
+    box(white, 0, 5.61, 0.42, 3.55, 2.81, 0.25);
+    label('جامعہ پنجاب', 0, 5.66, 0.56, 3.39, 1.44, white, teal);
+    path(8.3, 3.9, 2.02);
+    walkers(8, 3.58);
+    finish();
+  }
+  // The shared entrance is on the side lane, clear of Hostel Road. Visitors
+  // pass the open iron leaves before turning right for either gallery.
+  {
+    const { box, frame, post, label, shrub, finish } = shop(1504);
+    const { east, north, nx, ny } = hostelGate;
+    frame(east, north, nx, ny);
+    const iron = '#171c20',
+      pillar = '#e1daca',
+      cap = '#b1a997';
+    for (const s of [-1, 1]) {
+      for (const u of [4.9, 8.65, 12.4]) {
+        const h = u === 4.9 ? 3.36 : 2.36;
+        box(pillar, u * s, h / 2, 0, 0.69, h, 0.76);
+        box(cap, u * s, 0.17, 0, 0.84, 0.34, 0.88);
+        box(cap, u * s, h, 0, 0.87, 0.12, 0.92);
+        box(cream, u * s, h + 0.1, 0, 0.78, 0.09, 0.81);
+      }
+      post(iron, s * 4.9, 3.67, 0, 0.14, 0.43);
+      box('#fff8d8', s * 4.9, 3.94, 0, 0.41, 0.46, 0.41);
+      box(iron, s * 4.9, 4.21, 0, 0.52, 0.09, 0.52);
+      for (const dx of [-0.19, 0.19]) box(iron, s * 4.9 + dx, 3.95, 0.2, 0.035, 0.49, 0.035);
+      for (const u of [6.775, 10.525]) {
+        box('#904737', s * u, 0.52, 0, 3.12, 1.04, 0.43);
+        for (let i = 1; i < 8; i++) box('#b1705d', s * u, i * 0.13, 0.22, 3.13, 0.016, 0.018);
+        box(cap, s * u, 1.08, 0, 3.21, 0.113, 0.54);
+        for (const y of [1.19, 2.07]) box(iron, u * s, y, 0, 3.1, 0.066, 0.084);
+        for (let i = -8; i <= 8; i++) post(iron, s * u + i * 0.175, 1.66, 0, 0.047, 1.13);
+      }
+      // Hinges, horizontal rails and close-set vertical bars, swung inward.
+      for (const z of [-0.17, -4.39]) box(iron, s * 4.48, 1.39, z, 0.15, 2.67, 0.14);
+      for (const y of [0.14, 0.87, 2.34, 2.58]) box(iron, 4.48 * s, y, -2.28, 0.12, 0.092, 4.33);
+      box('#21282b', s * 4.48, 0.49, -2.28, 0.092, 0.72, 4.23);
+      for (let j = 0; j < 16; j++) {
+        const z = -0.29 - j * 0.265;
+        post(iron, 4.48 * s, 1.77, z, 0.04, 1.89);
+        post(iron, s * 4.48, 2.74, z, 0.094, 0.109);
+      }
+      box(iron, s * 4.48, 1.6, -2.28, 0.08, 0.087, 4.42, 0.32);
+      for (let j = 0; j < 5; j++) shrub(s * (9.03 + j * 0.68), 0.5, 0.84, 1.04, 0.95);
+    }
+    label('HALLS  4 & 8', 6.78, 0.62, 0.33, 3.03, 0.76, '#174b43', '#fff8df');
+    label('←  Halls 7 & 3', -6.78, 0.62, 0.33, 3.03, 0.76, navy, '#ffffff');
+    // A small direction board just inside the gate faces incoming students.
+    frame(east - nx * 12 - ny * 5.36, north - ny * 12 + nx * 5.36, nx, ny);
+    post('#565452', 0, 1.59, 0, 0.092, 3.18);
+    label('Hall 8   →', 0, 2.94, 0.1, 2.73, 0.66, navy, '#ffffff');
+    label('Hall 4   ↑', 0, 2.22, 0.1, 2.73, 0.66, navy, '#ffffff');
+    finish();
+  }
+
+  // The small mosque follows the Examination Centre on the route from Gate 1.
   for (const [id, side, title] of [
-    [1315, 2, 'Masjid near Faisal Auditorium'],
+    [1319, 3, 'Masjid near Faisal Auditorium'],
     [737, 2, 'Masjid PU'],
     [698, 3, 'Jamia Masjid Ayesha Sidiqa'],
     [1556, 2, 'Colony Masjid'],
@@ -509,7 +624,8 @@ export function architecture(
     const span = Math.min(w - 0.4, Math.max(7, title.length * 0.38));
     box(cream, 0, 4.44, 0.78, span + 0.35, 1.21, 0.88);
     label(title, 0, 4.44, 1.252, span, 1, green, '#fff3d4');
-    path(3.6, 3, 1.5);
+    const approach = id === 1319 ? 7.8 : 3;
+    path(3.6, approach, approach / 2);
     const radius = Math.min(3.22, w * 0.21);
     const dome = new T.Mesh(
       new T.SphereGeometry(radius, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.51),
@@ -539,10 +655,18 @@ export function architecture(
     label('Math Department|Masjid', 0, 2.63, 0.058, 3.6, 1.16, '#166054', '#fff5d1');
     finish();
   }
-  // User-confirmed Examination Centre. Keep the former Information Cell outline
-  // separate from the much larger Examination Halls off Wahdat Road.
+  // Direction boards at the turn from the Gate 1 approach.
   {
-    const { wall, box, label, path, post, shrub, walkers, finish } = shop(1319);
+    const { frame, post, label, finish } = shop(1315);
+    frame(4955.9, -866.4, -0.79, 0.613);
+    for (const side of [-1, 1]) post('#535c63', side * 1.57, 1.58, 0, 0.095, 3.16);
+    label('Examination Centre   →', 0, 3.1, 0.1, 4.78, 0.83, navy, '#ffffff');
+    label('Masjid   ↑', 0, 2.21, 0.1, 4.78, 0.83, navy, '#ffffff');
+    finish();
+  }
+  // Gate 1 approach, separate from the Examination Halls off Wahdat Road.
+  {
+    const { wall, box, label, path, post, shrub, walkers, finish } = shop(1315);
     const beige = '#ffebc8',
       coral = '#d86650',
       trim = '#ffc3a2',
@@ -551,9 +675,12 @@ export function architecture(
       const len = wall(side);
       box(beige, 0, 4.48, 0.11, len + 0.28, 8.96, 0.32);
       box('#a44231', 0, 9.02, 0.15, len + 0.39, 0.14, 0.49);
-      for (let j = 0; j < 20; j++) box('#754131', (j - 9.5) * 0.547, 8.56, 0.28, 0.106, 0.235, 0.09);
-      for (let k = -2; k <= 2; k++) {
-        if (side === 3 && !k) continue;
+      const vents = Math.floor(len / 0.55);
+      for (let j = 0; j < vents; j++)
+        box('#754131', (j - (vents - 1) / 2) * 0.55, 8.56, 0.28, 0.106, 0.235, 0.09);
+      const bays = Math.floor((len - 1.8) / 4.5);
+      for (let k = -bays; k <= bays; k++) {
+        if (side === 2 && Math.abs(k) < 2) continue;
         for (let f = 0; f < 3; f++) {
           const x = k * 2.25,
             y = f * 2.65 + 1.54;
@@ -564,7 +691,7 @@ export function architecture(
         }
       }
     }
-    wall(3);
+    wall(2);
     for (const s of [-1, 1]) {
       for (const z of [0.77, 2.53]) box(coral, 2.1 * s, 2.77, z, 0.46, 5.54, 0.56);
       box(coral, 2.1 * s, 5.55, 1.55, 0.5, 0.96, 2.54);
@@ -592,7 +719,7 @@ export function architecture(
       box('#133c52', x, 4.03, z, 0.39, 1.78, 0.14, 0, a);
       box(beige, x, 2.78, z, 0.412, 0.79, 0.37, 0, a);
     }
-    label('EXAMINATION CENTER', 0, 2.81, 1.61, 3.36, 0.48, '', '#192b39', true);
+    label('EXAMINATION CENTRE', 0, 2.81, 1.61, 3.36, 0.48, '', '#192b39', true);
     box(coral, 0, 5.55, 2.54, 4.59, 1.07, 0.59);
     box(trim, 0, 6.12, 2.56, 4.83, 0.13, 0.68);
     label(
@@ -610,6 +737,11 @@ export function architecture(
     box('#1863a1', -2.86, 0.47, 2.41, 0.5, 0.92, 0.51);
     box('#194477', -2.86, 0.944, 2.41, 0.6, 0.1, 0.6);
     path(14, 7, 4);
+    path(3.5, 15.3, 15.15);
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 7; j++) shrub(sign * 2.36, 0.49, 8.12 + j * 0.91, 1.12, 0.92);
+    }
+
     walkers(5.6, 5.6);
     finish();
   }
@@ -1156,12 +1288,8 @@ export function architecture(
       }
       box(stone, mid, 0.016, z + 1.93, b - a, 0.095, 3.86);
     }
-    s.path(four ? 15 : 10, four ? 14 : 7, four ? 10.74 : 7.24);
+    s.path(10, four ? 7 : 4.5, four ? 7.24 : 6);
     box('#999382', (left + right) / 2, 0.028, 5.89, width, 0.048, 4.4);
-    if (four) {
-      box('#4b732e', -8.43, 0.47, 12.83, 0.95, 0.86, 7.85);
-      for (let i = 0; i < 8; i++) shrub(-8.43, 0.88, 9.3 + i, 1.11, 0.65);
-    }
     slabs(left, right, 0);
     arcade(left, -3, 0);
     arcade(3, right, 0);
@@ -1205,8 +1333,8 @@ export function architecture(
       box('#ae936e', 1.98, 1.23, -4.12, 1.33, 0.08, 4.02);
       box('#2c383c', 2, 1.57, -4.16, 0.089, 0.53, 0.88);
       const rear = -plan.court;
-      slabs(four ? -26 : -36, 4, rear);
-      arcade(four ? -26 : -36, 4, rear);
+      slabs(four ? -13 : -16, four ? 2.9 : 5, rear);
+      arcade(four ? -13 : -16, four ? 2.9 : 5, rear);
       const lawnZ = (rear - d + 3.8) / 2;
       box('#86ac4f', -6, 0.03, lawnZ, 20, 0.052, 16);
       box('#d1c5ae', 0, 0.042, lawnZ, 2.68, 0.073, plan.court - d - 3.64);
@@ -1256,8 +1384,8 @@ export function architecture(
       }
       park(s, tyres, a, b, 5.47);
     }
-    shed(four ? -39.5 : -17.5, -6);
-    if (!four) shed(6, 16.7);
+    shed(four ? -12 : -17.5, -6);
+    shed(6, four ? 25 : 16.7);
     tyres.finish();
     tyres.computeBoundingSphere();
     finish();
@@ -1278,13 +1406,16 @@ export function architecture(
     }
     if (id === 1470) front = 15;
     if (id === 1523) front = 9;
-    if (id === 1524) front = 13;
+    if (id === 1524) front = 3;
+    if (id === 1483) front = 21;
+    if (id === 1477) front = 15;
+    if (id === 1502) front = 1;
     const w = wall(front),
-      n = Math.min(24, Math.max(2, Math.floor(w / 4.6))),
+      n = Math.min(23, Math.max(3, 2 * Math.floor(w / 9.2) + 1)),
       floors = Math.min(3, Math.max(2, Math.round(h / 3.6)));
     box(stone, 0, 0.016, 1.9, w, 0.082, 3.78);
-    if (id === 1523 || id === 1524) {
-      const d = id === 1523 ? 20 : 6;
+    if ([1523, 1524, 1483, 1477, 1502].includes(id)) {
+      const d = id === 1523 ? 20 : id === 1483 ? 9 : id === 1524 ? 8 : 4;
       path(4, d, 3.8 + d / 2);
       for (const s of [-1, 1]) box('#487741', s * 7, 0.34, 5.3, 8.5, 0.68, 1.03);
     }
@@ -1309,21 +1440,23 @@ export function architecture(
       box(cream, 0, y + 1.09, 3.57, w, 0.1, 0.27);
       box(stone, 0, 3.72 + (f * (h - 3.72)) / (floors - 1), 1.94, w, 0.25, 3.92);
     }
-    if (id === 1470 || id === 1523 || id === 1524)
-      label(
-        id === 1470
-          ? 'SIR SYED HOSTEL   •   2'
-          : id === 1523
-            ? 'QUAID-E-AZAM HALL   •   1'
-            : 'AURANGZEB ALAMGIR HOSTEL   •   7',
-        0,
-        3.78,
-        4,
-        Math.min(w, 9),
-        0.95,
-        navy,
-        '#ffffff',
-      );
+    const names: Record<number, string> = {
+      1470: 'SIR SYED HOSTEL   •   2',
+      1523: 'QUAID-E-AZAM HALL   •   1',
+      1483: 'ALLAMA MUHAMMAD IQBAL HALL   •   3',
+      1524: 'AURANGZEB ALAMGIR HALL   •   7',
+      1502: 'LIAQAT ALI KHAN HALL   •   9',
+      1477: 'SALAH-UL-DIN AYUBI HALL   •   11',
+    };
+    if (names[id] && id !== 1470 && id !== 1523) {
+      box(cream, 0, 1.6, 0.35, 3.58, 3.2, 0.22);
+      for (const s of [-1, 1]) {
+        box('#233937', s * 0.79, 1.51, 0.49, 1.51, 2.92, 0.12);
+        box(cream, s * 0.79, 1.26, 0.58, 1.51, 0.064, 0.08);
+        box(cream, s * 0.17, 1.4, 0.62, 0.046, 0.48, 0.067);
+      }
+    }
+    if (names[id]) label(names[id], 0, 3.78, 4, Math.min(w, 9), 0.95, navy, '#ffffff');
     finish();
   }
   {

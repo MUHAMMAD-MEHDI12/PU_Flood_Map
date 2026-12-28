@@ -189,6 +189,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         const X = a + radius * Math.cos(j * 0.31416),
           Z = b + radius * Math.sin(j * 0.31416);
         if (world.blocked(X, Z)) continue;
+        clear(); // Drop the previous lane heading and momentum after a map jump.
         selected = null;
         x = X;
         z = Z;
@@ -221,9 +222,15 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         if (focus?.[0] === 'Gate 1 · Inside') {
           pitch = -0.136;
           framing = [x, z, 1.36, 19, 22];
-        } else if (focus?.[0]?.endsWith('Hall 4') || focus?.[0]?.endsWith('Hall 8')) {
+        } else if (/Hall (3|4|7|8|9|11)$/.test(focus?.[0])) {
           pitch = -0.084;
-          framing = [x, z, 1.03, 11.2, focus[0].endsWith('Hall 8') ? 5.8 : 7.8];
+          framing = [x, z, 1.03, 11.2, 5.8];
+        } else if (focus?.[0] === 'Hostel Gate · Halls 4 & 8') {
+          pitch = 0.006;
+          framing = [x, z, 1.02, 17, 10.5];
+        } else if (focus?.[0] === 'PU Health Centre' || focus?.[0] === 'Masjid Near Faisal Auditorium') {
+          pitch = -0.086;
+          framing = [x, z, 1.03, 12.2, 10];
         }
         overview = false;
         info();

@@ -55,12 +55,20 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     [outside, warn] = useState(false);
   const [category, setCategory] = useState('Highlights'),
     [query, setQuery] = useState('');
-  const term = query.trim().toLowerCase();
-  const matches = (name) => name.toLowerCase().includes(term);
+  const normalize = (name) =>
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/\bcenter\b/g, 'centre')
+      .replace(/\bmosque\b/g, 'masjid')
+      .replace(/\bhostel no\.?(?= \d)/g, 'hostel');
+  const term = normalize(query);
+  const matches = (name) => normalize(name).includes(term);
   const shown = directory.filter(
     (d) =>
       (category === d.group || (category === 'Highlights' && term)) &&
-      matches(d.name + (d.name === 'GeoScape Analytics Lab' ? ' GSAL' : '')),
+      matches([d.name, d.landmark, d.name === 'GeoScape Analytics Lab' ? 'GSAL' : ''].join(' ')),
   );
   const { ride, rain, paused, room, area, view } = state;
   function toggle() {
@@ -375,7 +383,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
                 views.map(
                   ([name], i) =>
                     matches(name) &&
-                    !shown.some((item) => item.name === name) && (
+                    !shown.some((item) => item.name === name || item.landmark === name) && (
                       <button key={name} onClick={() => (api.current.visit(i) ? closeMap() : warn(true))}>
                         {name}
                       </button>

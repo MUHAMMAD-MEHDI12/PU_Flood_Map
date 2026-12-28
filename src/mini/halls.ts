@@ -4,20 +4,20 @@ export const halls = [
   {
     id: 1496,
     name: 'Muhammad Ali Johar Hall 4',
-    front: 19,
-    fraction: 0.18,
-    back: 17,
-    depth: 16.17,
-    court: 43.7,
+    front: 9,
+    fraction: 0.67,
+    back: 11,
+    depth: 29.22,
+    court: 56.75,
   },
   {
     id: 1504,
     name: 'Sultan Tipu Shaheed Hall 8',
-    front: 5,
-    fraction: 0.49,
-    back: 11,
-    depth: 27.92,
-    court: 52,
+    front: 15,
+    fraction: 0.31,
+    back: 13,
+    depth: 30.33,
+    court: 54.27,
   },
 ];
 
@@ -45,9 +45,15 @@ export function hallFrame(plan: (typeof halls)[number], ring: Point[]) {
         small = plan.id === 1496;
       if (q < -plan.depth - 0.5 || q > 7.6) return false;
       if (q < 0.28) return Math.abs(p) > 1.88 && q > -plan.depth - 0.42;
-      if (q < 4.04 && Math.abs(p) > 1.85 && p > (small ? -47 : -19.3) && p < (small ? 10.4 : 18.6))
+      if (q < 4.04 && Math.abs(p) > 1.85 && p > (small ? -14.6 : -61.2) && p < (small ? 29.4 : 27.7))
         return true;
-      return q >= 4 && q <= 7.45 && p > (small ? -40 : -18) && p < (small ? -6 : 17) && Math.abs(p) > 5.65;
+      return (
+        q >= 4 && q <= 7.45 && p > (small ? -12.4 : -18) && p < (small ? 25.4 : 17) && Math.abs(p) > 5.65
+      );
     },
   };
 }
+
+// Entrance on the branch of Hostel Road shared by the two halls. East and
+// north are metres in the scene grid. The normal points out to the junction.
+export const hostelGate = { east: 5283.2, north: -1512.73, nx: 0.7721, ny: -0.6355 };

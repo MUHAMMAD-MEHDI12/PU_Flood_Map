@@ -1,4 +1,4 @@
-import { halls, hallFrame } from '../halls';
+import { halls, hallFrame, hostelGate } from '../halls';
 import { transport } from './transport';
 import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
 import { departments, medianTrees } from '../academic';
@@ -76,7 +76,7 @@ export function campus(scene, data, lp, clearance) {
         bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
       };
     })
-    .filter(({ id }) => id !== 1341 && id !== 1340 && id !== 989);
+    .filter(({ id }) => id !== 1341 && id !== 1340 && id !== 989 && id !== 1542);
   const signs = addFacadeSigns(scene, data, (x, y, h) => {
     const [u, v] = local(x, y);
     return new T.Vector3(u, h, v);
@@ -117,6 +117,30 @@ export function campus(scene, data, lp, clearance) {
       });
     }
   }
+  // The mapped service road ends short of the Hall 4 forecourt. Continue only
+  // its local access paving, without adding a through route for traffic.
+  {
+    const [x, z] = local(5166.9, -1417),
+      [u, v] = local(5122.6, -1385.5);
+    const l = Math.hypot(u - x, v - z);
+    roads.push({
+      x,
+      z,
+      u,
+      v,
+      l,
+      dx: (u - x) / l,
+      dz: (v - z) / l,
+      w: 3,
+      one: false,
+      a: Math.atan2(u - x, v - z),
+    });
+  }
+  const { east, north, nx, ny } = hostelGate;
+  const [gx, gz] = local(east, north),
+    [ax, az] = local(east + nx, north + ny);
+  const gateX = ax - gx,
+    gateZ = az - gz;
   const medianStart = data.trees.length - medianTrees.length;
   const trees = data.trees
     .map(([x, y, r], i) => [...local(x, y), Math.min(r, 5), i, i >= medianStart ? 11.2 + (i % 3) * 0.6 : 0])
@@ -161,6 +185,7 @@ export function campus(scene, data, lp, clearance) {
           [e, n] = grid(a, b);
         if (
           Math.hypot(e - 5161.5, n - 1695) > 9 &&
+          Math.hypot(a - gx, b - gz) > 13 &&
           clearance.clear(e, -n) &&
           !buildings.some((bl) => contains(bl.ring, a, b)) &&
           !trees.some(([tx, tz]) => Math.hypot(tx - a, tz - b) < 4.2)
@@ -182,6 +207,27 @@ export function campus(scene, data, lp, clearance) {
           continue;
         fences.push({ a, b, dx, dz, angle: road.a, screen: Math.floor(d / 14) % 3 === 1 });
       }
+    }
+  }
+  // Keep the tall shade trees on the verges, away from the gallery gates,
+  // motorcycle parking and the two walking lanes. Distances start at the gate.
+  for (const side of [-1, 1]) {
+    const offsets =
+      side === 1
+        ? [6, 19, 53, 69, 83, 103, 120, 144]
+        : [6, 20, 35, 71, 87, 101, 119, 134, 150];
+    for (const d of offsets) {
+      const a = gx - gateX * d + side * gateZ * 6.08,
+        b = gz - gateZ * d - side * gateX * 6.08;
+      const [e, south] = grid(a, b);
+      if (
+        !clearance.clear(e, -south) ||
+        trees.some(([x, z]) => Math.hypot(x - a, z - b) < 4.2) ||
+        buildings.some((bl) => contains(bl.ring, a, b)) ||
+        corridors.some((h) => h.blocked(a, b))
+      )
+        continue;
+      trees.push([a, b, 4.1 + 0.4 * Math.sin(d), trees.length, 8.25 + 0.9 * Math.sin(d)]);
     }
   }
   const packs = [];
@@ -409,7 +455,7 @@ export function campus(scene, data, lp, clearance) {
         if (plainShell(id)) {
           bricks.part(
             m,
-            id === 1445 || id === 1367 || id === 1319
+            id === 1445 || id === 1367 || id === 1315
               ? '#f1f0e9'
               : id === 1472 || id === 1333
                 ? '#d6d1c4'
@@ -421,7 +467,7 @@ export function campus(scene, data, lp, clearance) {
             h,
             l + 0.09,
           );
-          if (id === 1319) continue;
+          if (id === 1315 || id === 1713 || id === 1708) continue;
           if (id === 1371 || id === 1367 || id === 1442 || id === 1445 || id === 1316) {
             for (let y = 2; y < h - 1; y += 3.92)
               for (let k = 1.86; k < l - 1; k += 3.6)
@@ -560,6 +606,13 @@ export function campus(scene, data, lp, clearance) {
   const gate = { open: 1 };
   function blocked(x, z, cam = false) {
     if (buses.blocked(x, z)) return true;
+    const across = Math.abs((x - gx) * gateZ - (z - gz) * gateX),
+      ahead = (x - gx) * gateX + (z - gz) * gateZ;
+    if (
+      (across > 4.15 && across < 12.55 && Math.abs(ahead) < 0.68) ||
+      (across > 4.14 && across < 4.99 && ahead < 0 && ahead > -4.72)
+    )
+      return true;
     for (const { a, b, dx, dz } of fences) {
       if (Math.abs(x - a) > 2.45 || Math.abs(z - b) > 2.45) continue;
       if (Math.abs((x - a) * dx + (z - b) * dz) < 1.92 && Math.abs((x - a) * dz - (z - b) * dx) < 0.47)
@@ -567,12 +620,12 @@ export function campus(scene, data, lp, clearance) {
     }
     for (const hall of corridors) {
       const [p, q] = hall.uv(x, z);
-      if (Math.abs(p) > 50 || q > 18 || q < -hall.court) continue;
+      if (Math.abs(p) > 62 || q > 18 || q < -hall.court) continue;
       if (q > 0 && hall.blocked(x, z)) return true;
-      if (p > 1 && q < -1.8 && q > -6.45) return true;
-      if (hall.id === 1496 && Math.abs(p + 8.43) < 0.8 && q > 8.4 && q < 17.1) return true;
+      if (p > 1 && p < 2.7 && q < -1.8 && q > -6.45) return true;
       if (q < -hall.depth && q > -hall.court) {
-        if (q < -hall.court + 3.94 && p < 4 && p > (hall.id === 1496 ? -26 : -36)) return true;
+        if (q < -hall.court + 3.94 && p < (hall.id === 1496 ? 3 : 5) && p > (hall.id === 1496 ? -13 : -16))
+          return true;
         const center = (-hall.court - hall.depth + 3.8) / 2;
         if (Math.abs(q - center) < 6.95 && [-15, -2.6, 3.08].some((u) => Math.abs(u - p) < 0.68)) return true;
         if (
