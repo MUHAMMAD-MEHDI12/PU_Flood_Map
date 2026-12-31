@@ -228,6 +228,11 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         } else if (focus?.[0] === 'Hostel Gate · Halls 4 & 8') {
           pitch = 0.006;
           framing = [x, z, 1.02, 17, 10.5];
+        } else if (['Institute of Botany', 'Institute of Zoology', 'History', 'Political Science',
+          'Skill Development Centre', 'Center for Civility & Integrity Development (CCID)', 'Confucius Institute'].includes(focus?.[0])) {
+          const narrow = focus[0] === 'Institute of Zoology';
+          pitch = narrow ? -0.27 : -0.103;
+          framing = [x, z, narrow ? 1.82 : 1.14, narrow ? 5 : 12.8, narrow ? 3 : 11];
         } else if (focus?.[0] === 'PU Health Centre' || focus?.[0] === 'Masjid Near Faisal Auditorium') {
           pitch = -0.086;
           framing = [x, z, 1.03, 12.2, 10];

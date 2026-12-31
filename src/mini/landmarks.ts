@@ -47,8 +47,18 @@ export const views: [string, number, number, number, number][] = [
   ['Hall 4 lawn', 5159.41, -1353.64, 5161.3, -1339.88],
   ['Hall 8 lawn', 5286.02, -1457.17, 5287.75, -1443.39],
   ['Hostel corridor', 5096.65, -1623.99, 5116.78, -1640.45],
+  ['Center for Civility & Integrity Development (CCID)', 4888.17, -1168.01, 4897.5, -1175.56],
+  ['Skill Development Centre', 4884.49, -1172.56, 4893.82, -1180.11],
+  ['Confucius Institute', 4881.34, -1176.45, 4890.67, -1184],
+  ['Institute of Zoology', 4901.9, -1200.18, 4900.03, -1202.37],
+  ['Institute of Botany', 4949.32, -1236.44, 4945.33, -1241.11],
 ];
 export function openView(x: number, y: number, r: number) {
+  // Keep the covered passage and tiled forecourt free of tree trunks.
+  const alongScience = (x - 4894.8) * 0.76 - (y + 1197.9) * 0.65;
+  const offset = (x - 4894.8) * 0.65 + (y + 1197.9) * 0.76;
+  if (alongScience > -2 && alongScience < 94 && offset >= -1 && offset < 7.2) return false;
+  if (Math.hypot(x - 4887, y + 1175) < 12) return false;
   const east = x - 5166.9,
     north = y + 1417;
   const along = -0.818 * east + 0.575 * north;
@@ -87,6 +97,9 @@ const heights: Record<number, number> = {
   1556: 5.9,
   1396: 5.3,
   1445: 11.76,
+  1447: 10.8,
+  1448: 4.1,
+  1449: 10.5,
   1472: 15.2,
   1333: 14.6,
   498: 5.1,
@@ -215,13 +228,13 @@ export function architecture(
       serif = false,
     ) {
       const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = Math.round((1024 * h) / w);
+      canvas.width = w <= 2.1 ? 128 : w < 4 ? 512 : 1024;
+      canvas.height = Math.round((canvas.width * h) / w);
       const g = canvas.getContext('2d')!,
         H = canvas.height;
       if (bg) {
         g.fillStyle = bg;
-        g.fillRect(0, 0, 1024, H);
+        g.fillRect(0, 0, canvas.width, H);
       }
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -229,7 +242,7 @@ export function architecture(
       const words = lines.split('|');
       g.font = 'bold ' + Math.floor((H * 0.72) / words.length) + (serif ? 'px Georgia,serif' : 'px Arial');
       words.forEach((s, i) =>
-        g.fillText(s, 512, H * (0.53 + (0.89 * (i - (words.length - 1) / 2)) / words.length), 966),
+        g.fillText(s, canvas.width / 2, H * (0.53 + (0.89 * (i - (words.length - 1) / 2)) / words.length), canvas.width * 0.943),
       );
       const map = new T.CanvasTexture(canvas);
       map.colorSpace = T.SRGBColorSpace;
@@ -892,6 +905,174 @@ export function architecture(
     label('Undergraduate Studies   →', 0, 2.55, 0.07, 4.64, 0.87, navy, '#ffffff');
     finish();
   }
+  {
+    const { frame, post, label, box, finish } = shop(1453);
+    frame(4956.11, -1081.96, 0.638, 0.77);
+    post('#868d91', 0, 1.47, 0, 0.082, 2.94);
+    box('#e6aa33', 0, 2.85, 0.07, 1.24, 1.24, 0.08);
+    label('●', 0, 2.85, 0.12, 2.06, 2.06, '', '#c33629');
+    label('●', 0, 2.85, 0.13, 1.79, 1.79, '', '#faf8e9');
+    label('30', 0, 2.85, 0.14, 0.68, 0.59, '', '#222829');
+    finish();
+  }
+  // Department avenue, from the History entrance to the science block.
+  // These are entrance details on existing rings. The three boards at the
+  // Skill Development forecourt follow the clip (00:28–32), with estimated spacing.
+  {
+    const { wall, box, lattice, finish } = shop(1449);
+    const w = wall(4);
+    box('#dad9ce', 0, 5.24, 0.12, w, 10.48, 0.31);
+    for (let j = -4; j <= 4; j++) {
+      const x = (w * j) / 9;
+      box('#454648', x, 7.1, 0.32, w / 9 - 0.1, 5.8, 0.16);
+      box('#deddd6', x - w / 18, 7.12, 0.88, 0.15, 6.32, 1.41);
+      if (j < -2) lattice(x, 7.1, 0.56, w / 9 - 0.11, 5.86);
+    }
+    for (const y of [4.06, 8.83, 10.42]) box('#d2cec1', 0, y, 0.84, w, 0.23, 1.51);
+    finish();
+  }
+  {
+    const { wall, box, label, post, path, shrub, walkers, finish } = shop(1448);
+    wall(2);
+    const white = '#e4e2d8';
+    box(white, 0, 3.75, 0.97, 18.4, 0.35, 2.78);
+    box('#84766d', 0, 3.47, 1.2, 18.26, 0.15, 2.09);
+    for (const x of [-8.88, -1.24, 3.33, 8.88]) {
+      box(white, x, 1.79, 1.96, 0.29, 3.58, 0.34);
+      box('#938574', x, 0.22, 1.96, 0.37, 0.44, 0.41);
+    }
+    for (const x of [-4.45, 0.96, 4.99]) {
+      box('#383a38', x, 1.69, 0.24, 3.46, 3.38, 0.25);
+      for (const s of [-1, 1]) {
+        box('#40575c', x + s * 0.78, 1.6, 0.41, 1.48, 2.95, 0.08);
+        post('#e6dbbd', x + s * 0.13, 1.32, 0.51, 0.04, 0.49);
+      }
+      box('#f9f1ce', x, 3.33, 1.51, 1.14, 0.06, 0.095);
+    }
+    const boards: [number, number, number, string, string][] = [
+      [-5.09, 7.52, 1.36, '#155583', 'CENTER FOR CIVILITY & INTEGRITY DEVELOPMENT|(CCID)'],
+      [1.04, 4.49, 1.05, '#152745', 'SKILL DEVELOPMENT CENTRE|University of the Punjab'],
+      [6.10, 5.45, 1.23, '#b2432c', 'CONFUCIUS INSTITUTE|University of the Punjab'],
+    ];
+    for (const [x, w, h, paint, title] of boards) {
+      box(paint, x, 3.66, 2.42, w, h, 0.27);
+      label(title, x, 3.66, 2.57, w - 0.09, h - 0.07, paint, white);
+    }
+    for (const x of [-8.2, -6.94, -2.2, 3.34, 8.14]) {
+      box('#995039', x, 0.28, 2.74, 0.75, 0.52, 0.71);
+      box('#b86e52', x, 0.51, 2.74, 0.82, 0.1, 0.78);
+      shrub(x, 0.92, 2.74, 0.97, 1.01);
+    }
+    path(22, 17.44, 8.72);
+    walkers(9.1, 5.25);
+    finish();
+  }
+  {
+    const { frame, post, label, box, finish } = shop(1450);
+    // Face traffic arriving from Political Science. The sign stands on the
+    // paved verge, outside both the running lane and the turning radius.
+    frame(4878.92, -1175.13, 0.638, 0.77);
+    for (const x of [-1.24, 1.24]) post('#747e81', x, 1.94, 0, 0.086, 3.88);
+    ['←   Institute of Botany', '←   Dept of Zoology', 'ORIC   →'].forEach((title, i) => {
+      const y = 3.78 - i * 0.79;
+      box('#f0efe0', 0, y, 0.06, 3.92, 0.74, 0.09);
+      label(title, 0, y, 0.12, 3.82, 0.65, '#163f80', '#ffffff');
+    });
+    finish();
+  }
+  {
+    // Science block. Its long face runs from Zoology to Botany along a
+    // narrow passage. Leave the centre of that passage clear for walking.
+    const { wall, box, lattice, label, post, shrub, path, walkers, finish } = shop(1447);
+    const white = '#e6e3da', pink = '#c18479', blue = '#3286ad';
+    const length = wall(0);
+    const bay = length / 20;
+    if (terrain) box(pink, 0, 5.4, 0.16, length, 10.8, 0.31);
+    for (const y of [3.47, 7.09, 10.65])
+      box(white, 0, y, 0.38, length + 0.2, 0.32, 0.62);
+    for (let j = 0; j < 20; j++) {
+      const x = (j - 9.5) * bay;
+      box(white, x - bay / 2, 5.4, 0.37, 0.25, 10.8, 0.53);
+      box('#3d3939', x, 1.66, 0.38, bay - 0.26, 3.32, 0.16);
+      for (let k = -4; k <= 4; k++)
+        box('#85847e', x + k * 0.45, 1.65, 0.51, 0.041, 3.25, 0.06);
+      if (j === 5 || j === 18) {
+        box('#41565b', x, 1.62, 0.64, 3.12, 3.19, 0.13);
+        for (const side of [-1, 1]) {
+          const u = x + side * 0.75;
+          box('#263f45', u, 1.54, 0.74, 1.42, 2.93, 0.09);
+          box('#c9bf9f', x + side * 0.14, 1.33, 0.87, 0.04, 0.56, 0.1);
+        }
+      }
+      if ((j >= 4 && j <= 6) || j >= 17) continue;
+      for (const y of [5.31, 8.97]) {
+        if (j <= 7 || j >= 14) {
+          lattice(x, y, 0.44, bay - 0.55, 2.69);
+        } else {
+          box('#44555b', x, y, 0.4, bay - 0.37, 2.14, 0.18);
+          for (let k = -2; k <= 2; k++) box(white, x + k * 0.71, y, 0.54, 0.078, 2.21, 0.12);
+          box(white, x, y + 0.57, 0.54, bay - 0.24, 0.08, 0.16);
+          box(white, x, y - 1.12, 0.59, bay - 0.2, 0.11, 0.65);
+        }
+      }
+      if (j % 3 === 0) {
+        box('#b5b3a8', x + 1.46, 4.26, 0.82, 0.94, 0.71, 0.54);
+        for (let k = -3; k <= 3; k++) box('#52565a', x + 1.46, 4.26 + 0.08 * k, 1.1, 0.74, 0.044, 0.04);
+      }
+    }
+    box(white, length / 2, 5.4, 0.37, 0.25, 10.8, 0.53);
+    // Thin sheet canopy on braced steel posts above the pedestrian lane.
+    box('#477185', 4 * bay, 3.15, 1.88, 6 * bay, 0.13, 3.23, 0.07);
+    for (let j = 1; j <= 7; j++) {
+      const x = j * bay;
+      post('#486473', x, 1.53, 3.28, 0.096, 3.06);
+      for (const s of [-1, 1]) box('#697e84', x + s * 0.47, 2.66, 3.28, 1.17, 0.081, 0.088, 0, 0, s * 0.61);
+    }
+    for (const botany of [true, false]) {
+      const x = length * (botany ? -0.225 : 0.425);
+      const name = botany ? 'BOTANY' : 'ZOOLOGY';
+      label('INSTITUTE|OF|' + name, x + 0.04, 5.51, 0.68, 3.66, 2.7, '', '#814f47', true);
+      label('INSTITUTE|OF|' + name, x, 5.56, 0.7, 3.66, 2.7, '', '#fff9df', true);
+      const signWidth = botany ? 8.25 : 4.62;
+      box(blue, x, 3.4, 0.82, signWidth, 0.81, 0.43);
+      label('INSTITUTE OF ' + name, x, 3.41, 1.05, signWidth - 0.13, 0.75, blue, white);
+      for (const s of [-1, 1]) {
+        const p = x + s * 2.1;
+        post(white, p, 0.18, 1.82, 0.46, 0.28);
+        post(white, p, 0.48, 1.82, 0.24, 0.51);
+        post(white, p, 0.83, 1.82, 0.64, 0.39);
+        post(white, p, 1.03, 1.82, 0.78, 0.11);
+        shrub(p, 1.24, 1.82, 0.78, 0.57);
+        for (let j = 0; j < 3; j++) shrub(x + s * (3.35 + j * 1.18), 0.89, 1.45, 1.55, 1.85);
+      }
+    }
+    // The low connector is open underneath in the walking scene.
+    wall(0, 0.55);
+    path(17.59, 4.82, 2.44, 0.057);
+    wall(0, 0.725);
+    path(13.55, 8.51, 4.28);
+    wall(0, 0.228);
+    path(41.8, 6.61, 3.33);
+    wall(0, 0.307);
+    walkers(12.02, 1.94, true);
+    // Return along the road. Use the same pink spandrels, deep concrete
+    // grid and transoms visible from the junction.
+    const width = wall(7);
+    if (terrain) box(pink, 0, 5.4, 0.15, width, 10.8, 0.31);
+    for (const y of [3.46, 7.06, 10.62]) box(white, 0, y, 0.44, width, 0.39, 0.92);
+    for (let j = 0; j < 12; j++) {
+      const x = ((j - 5.5) * width) / 12;
+      box(white, x - width / 24, 5.38, 0.46, 0.26, 10.76, 0.82);
+      for (const y of [1.93, 5.59, 9.2]) {
+        box(glass, x, y, 0.39, width / 12 - 0.34, 2.11, 0.14);
+        for (let k = -2; k <= 2; k++) box(white, x + 0.71 * k, y, 0.53, 0.077, 2.11, 0.17);
+        box(white, x, y + 0.51, 0.53, width / 12 - 0.28, 0.08, 0.15);
+      }
+      shrub(x, 0.53, 1.76, 1.72, 1.08);
+    }
+    path(width, 2.58, 3.66);
+    finish();
+  }
   // The two departments occupy consecutive sections of the same street wall.
   // The portal centres are estimates from the guide map and campus photos.
   for (const history of [true, false]) {
@@ -899,8 +1080,8 @@ export function architecture(
     const length = wall(22, departments[history ? 0 : 1].t);
     const start = history ? -0.235 * length : -0.25 * length;
     const end = history ? 0.265 * length : 0.25 * length;
-    const tint = history ? '#e1dfd4' : '#e5cf9b',
-      sign = history ? '#126081' : '#087ba4';
+    const tint = history ? '#deded8' : '#dadbd2',
+      sign = history ? '#105177' : '#154888';
     const width = end - start,
       mid = (end + start) / 2;
     for (const edge of [start, end]) {
@@ -919,6 +1100,7 @@ export function architecture(
       box('#b5aca0', x, 5.36, 0.69, width / 42, 1.95, 0.13);
       box('#c7b595', x, 6.53, 0.71, width / 42, 0.082, 0.13);
       if (Math.abs(x) < 4.52) continue;
+      if (Math.floor(j / 4) % 3 === 1) box('#a7554a', x, 1.2, 0.59, width / 42, 2.33, 0.1);
       box(glass, x, 3.04, 0.61, width / 42 - 0.076, 1.05, 0.14);
       box('#a99980', x, 2.4, 0.76, width / 42, 0.12, 0.37);
       if (j % 5 === 2) {
@@ -949,8 +1131,9 @@ export function architecture(
         label('2', 9.59, 4.21 - i * 0.75, 4.34, 0.28, 0.28, '#fbd152', '#272519');
       });
     } else {
-      box(sign, 0, 5.13, 2.11, 12.58, 2.17, 0.22);
-      label('DEPARTMENT OF|POLITICAL SCIENCE', 0, 5.13, 2.24, 12.43, 2.06, sign, '#fffdf2', true);
+      box('#1b3151', 0, 5.13, 2.11, 12.58, 2.17, 0.22);
+      label('DEPARTMENT OF POLITICAL SCIENCE', 0, 5.55, 2.24, 12.43, 1.06, sign, '#fffdf2');
+      label('Nurturing Thinkers and Developing Leaders|For Transforming Society', 0, 4.58, 2.24, 12.43, 0.9, sign, '#fffdf2');
     }
     path(width, 3.26, 5.28, 0.058);
     path(6.8, 4, 2, 0.064);

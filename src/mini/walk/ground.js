@@ -77,6 +77,9 @@ export function campus(scene, data, lp, clearance) {
       };
     })
     .filter(({ id }) => id !== 1341 && id !== 1340 && id !== 989 && id !== 1542);
+  // The shared science passage runs beneath the end of the adjoining
+  // wing. Keep its upper floors and roof on the original map polygon.
+  const passageWidth = 5.15;
   const signs = addFacadeSigns(scene, data, (x, y, h) => {
     const [u, v] = local(x, y);
     return new T.Vector3(u, h, v);
@@ -417,6 +420,23 @@ export function campus(scene, data, lp, clearance) {
           l = Math.hypot(x - u, z - v);
         if (l < 0.05) continue;
         const m = at((x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z));
+        if (id === 1447 && (i === 0 || i === 7)) {
+          bricks.part(m, '#cb897e', 0, h / 2, 0, 0.54, h, l + 0.04);
+          continue;
+        }
+        if (id === 1449 && i <= 2) {
+          const clear = 3.38;
+          bricks.part(m, '#b87563', 0, (h + clear) / 2, 0, 0.22, h - clear, l + 0.04);
+          if (i === 1) {
+            cube.part(m, '#d5d0be', -passageWidth / 2, clear, 0, passageWidth, 0.18, l);
+            bricks.part(m, '#ac6a54', -passageWidth, clear / 2, 0, 0.23, clear, l);
+            for (const z of [-5, 0, 5]) cube.part(m, '#fffde5', -2.6, clear - 0.11, z, 1.28, 0.08, 0.16);
+          } else {
+            bricks.part(m, '#b87563', 0, clear / 2, (i === 0 ? -1 : 1) * passageWidth / 2, 0.23, clear, l - passageWidth);
+          }
+          for (const y of [5.3, 8.72]) cube.part(m, '#3d545c', 0, y, 0, 0.25, 1.68, l - 0.92);
+          continue;
+        }
         // Custom teaching facades already contain open entrances.
         if (departments.some((d) => d.id === id && d.wall === i)) continue;
         if (hall && (i === hall.front || i === hall.back)) {
@@ -659,6 +679,11 @@ export function campus(scene, data, lp, clearance) {
     if (
       blocks.some(({ ring, id, room, bounds: [a, b, c, d] }) => {
         if (x < a || x > c || z < b || z > d || !contains(ring, x, z)) return false;
+        if (id === 1449) {
+          const [a, b] = ring[1], [c, d] = ring[2];
+          const distance = Math.abs((x - a) * (d - b) - (z - b) * (c - a)) / Math.hypot(c - a, d - b);
+          if (distance < passageWidth - 0.3) return false;
+        }
         if (id === 1425)
           return (
             (x - ring[3][0]) * (ring[2][0] - ring[3][0]) + (z - ring[3][1]) * (ring[2][1] - ring[3][1]) >
