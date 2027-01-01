@@ -66,7 +66,7 @@ Campus sounds start with the walk. The music button steps through two instrument
 - Chemical Engineering gate and the Faculty of Engineering, Sheikh Zayed Islamic Center, the Undergraduate main entrance and Boys Hostel 1 (`quarter.js`).
 - Low railings wherever a department's ground meets a road, and a hedge with a two-foot railing left of the Gate 1 road.
 - Jamia Masjid: shoes come off at the gate, riding stops there, and men make wudu and pray in rows.
-- The PU roundel in the underpasses and on gates is drawn for this project. It is not the official crest.
+- The university crest in the underpasses and on gates comes from an image supplied by the campus owner.
 - Campus roads cross over both underpasses. The covered length was extended past them.
 - Cricket, hockey, football and rugby grounds beside Hostel Road, and two water tanks.
 

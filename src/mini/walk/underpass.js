@@ -126,11 +126,11 @@ export function crossings(scene, data, local) {
       );
       scene.add(sign);
     }
-    // University roundels along both walls and either side of each portal name.
+    // University crests along both walls and either side of each portal name.
     const badge = (bx, by, bz, turn, size) => { const b = puBadge(size); b.applyMatrix4(m.clone().multiply(new T.Matrix4().makeRotationY(turn).setPosition(bx, by, bz))); scene.add(b); };
     for (const side of [-1, 1]) {
-      for (let k = -half + 7; k < half - 4; k += 15) badge(side * 5.0, -2.75, k, (-side * Math.PI) / 2, 1.7);
-      for (const s of [-1, 1]) { for (const d of [5, 15]) badge(side * 5.0, -2.45, s * (half + d), (-side * Math.PI) / 2, 1.9); badge(side * 3.3, -0.49, s * (half + 0.4), s < 0 ? Math.PI : 0, 1.02); }
+      for (let k = -half + 7; k < half - 4; k += 15) badge(side * 5.0, -2.75, k, (-side * Math.PI) / 2, 2.1);
+      for (const s of [-1, 1]) { for (const d of [5, 15]) badge(side * 5.0, -2.45, s * (half + d), (-side * Math.PI) / 2, 2.3); badge(side * 3.3, -0.49, s * (half + 0.4), s < 0 ? Math.PI : 0, 1.02); }
     }
     pieces.finish();
     pieces.frustumCulled = true;

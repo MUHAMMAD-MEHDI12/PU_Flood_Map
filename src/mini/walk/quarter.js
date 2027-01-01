@@ -120,7 +120,7 @@ export function quarter(scene, local, { solid, sites, crowd, keepOut, trees, bik
     for (const k of [-1, 1]) { s.box(white, k * 5.4, 2.6, 3.4, 0.7, 4.3, 0.7); s.box('#a9645c', k * 5.4, 0.8, 3.4, 0.86, 0.8, 0.86); solid.add(f, k * 5.4, 3.4, 0.7, 0.7); s.box('#8f9698', k * 2.6, 0.95, 4.3, 0.05, 1, 1, 0.3); }
     s.box(white, 0, 4.9, 2, 12.6, 0.5, 4.6); s.box('#fff6d8', 0, 4.63, 2, 2, 0.04, 0.4);
     s.box('#1d282e', 0, 1.95, 0.2, 6, 3, 0.1); for (const k of [-2, 0, 2]) panes(s, k, 1.95, 0.22, 1.9, 2.9, 2, white); for (const k of [-0.15, 0.15]) s.box('#c9a13f', k, 1.7, 0.34, 0.04, 0.6, 0.05);
-    s.box(blue, 0, 5.55, 4.1, 11, 0.95, 0.12); s.sign('CENTRE FOR UNDERGRADUATE STUDIES', 0, 5.55, 4.18, 10.4, 0.72, 0, { bg: blue }); put(s, puBadge(1.5), 0, 7.2, 0.24);
+    s.box(blue, 0, 5.55, 4.1, 11, 0.95, 0.12); s.sign('CENTRE FOR UNDERGRADUATE STUDIES', 0, 5.55, 4.18, 10.4, 0.72, 0, { bg: blue }); put(s, puBadge(1.5), 0, 6.92, 4.16); s.box(white, 0, 6.4, 4.08, 0.9, 0.9, 0.08);
     const V = 9.3; s.box('#c9bfaa', 0, 0.04, 7.4, 5, 0.06, 5.2);
     for (const k of [-1, 1]) {
       s.box('#a4583f', k * 3.4, 0.95, V, 0.6, 1.9, 0.6); s.box(white, k * 3.4, 1.96, V, 0.76, 0.12, 0.76); s.ball('#fff3cf', k * 3.4, 2.16, V, 0.3, 0.3, 0.3); solid.add(f, k * 3.4, V, 0.6, 0.6);
