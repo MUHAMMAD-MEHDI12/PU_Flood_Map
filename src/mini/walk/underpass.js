@@ -47,11 +47,13 @@ export function crossings(scene, data, local) {
         );
       for (const side of [-1, 1]) {
         const sx = side * 5.32;
-        box(sign ? sand : '#80594c', sx, -2.58, centre, 0.48, 6.37, length);
-        box(ivory, sx, 0.71, centre, 0.66, 0.24, length);
+        // Over the covered length the walls stop below the road surface.
+        if (sign) box(sand, sx, -2.58, centre, 0.48, 6.37, length);
+        else box('#80594c', sx, -2.99, centre, 0.48, 5.55, length);
+        if (sign) box(ivory, sx, 0.71, centre, 0.66, 0.24, length);
         box(brown, sx, -0.56, centre, 0.51, 0.86, length);
         box(ivory, sx, -1.04, centre, 0.56, 0.11, length);
-        box(ivory, sx, 0.03, centre, 0.56, 0.11, length);
+        if (sign) box(ivory, sx, 0.03, centre, 0.56, 0.11, length);
         for (let j = 0.62; j < length - 0.55; j += 1.36) {
           for (const k of [-1, 1])
             box(ivory, side * 5.04, -0.52, centre + j - length / 2 + k * 0.32, 0.065, 0.22, 0.96, k * 0.79);

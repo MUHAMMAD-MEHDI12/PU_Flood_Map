@@ -5,8 +5,8 @@ import { inside } from './places';
 
 export function weather(scene, low) {
   const mirror = wetRoad(scene, low);
-  const sun = new T.DirectionalLight('#fff0d1', 2.15),
-    sky = new T.HemisphereLight('#fffaff', '#ffe2bb', 1.86);
+  const sun = new T.DirectionalLight('#ffe9c4', 3.3),
+    sky = new T.HemisphereLight('#dfeaff', '#b9a888', 1.5);
   sun.castShadow = !low;
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 0.1, far: 155 });
   sun.shadow.mapSize.set(1536, 1536);
@@ -94,10 +94,10 @@ export function weather(scene, low) {
     dome.position.copy(camera.position);
     sun.position.set(x - 27, 48, z + 28);
     sun.target.position.set(x, 0, z);
-    sun.intensity = 2.14 - 1.88 * storm + light;
-    sky.intensity = 1.81 - 0.37 * storm + light;
-    sky.color.setRGB(1 - 0.29 * storm, 0.96 - 0.13 * storm, 1);
-    sky.groundColor.setRGB(0.91 - 0.65 * storm, 0.78 - 0.44 * storm, 0.63 - 0.17 * storm);
+    sun.intensity = 3.3 - 2.95 * storm + light;
+    sky.intensity = 1.62 - 0.22 * storm + light;
+    sky.color.setRGB(0.84 - 0.15 * storm, 0.91 - 0.1 * storm, 1);
+    sky.groundColor.setRGB(0.6 - 0.36 * storm, 0.54 - 0.24 * storm, 0.42);
     mirror(x, z, storm, camera);
     world.roadMat.color.setScalar(1 - 0.48 * storm);
     world.roadMat.specular.setScalar(0.034 + 0.45 * storm);
@@ -124,7 +124,7 @@ export function weather(scene, low) {
           t * 2,
         );
       }
-    if (storm > 0.025 && !world.passage.at(x, z)?.covered) {
+    if (storm > 0.025 && !world.level(x, z)?.covered) {
       drops.material.opacity = 0.37 * storm;
       rings.material.opacity = 0.46 * storm;
       wet.material.opacity = 0.27 * storm;

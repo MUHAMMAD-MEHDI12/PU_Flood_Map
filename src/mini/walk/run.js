@@ -5,6 +5,7 @@ import { views } from '../landmarks';
 import * as T from 'three';
 import { campus, bearing, local, grid, contains } from './ground';
 import { inside, roomAt, stops } from './places';
+import { door, scanCard, library } from './library';
 import { life } from './life';
 import { weather } from './weather';
 import { walkCamera, wrap } from './camera';
@@ -17,6 +18,8 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     cam = new T.PerspectiveCamera(59, 1, 0.18, Math.hypot(2 * mini.cx, 2 * mini.cz) + 100);
   const camera = walkCamera(mini, canvas, cam, marker);
   const gl = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
+  gl.toneMapping = T.ACESFilmicToneMapping;
+  gl.toneMappingExposure = 1.06;
   gl.shadowMap.enabled = !low;
   gl.shadowMap.type = T.PCFShadowMap;
   gl.shadowMap.autoUpdate = false;
@@ -69,6 +72,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   let n = 0,
     elapsed = 0,
     steeringForward = false;
+  let lastScan = '';
   let framing = null,
     selected = null;
   const mapped = directory.map((item) => ({
@@ -110,7 +114,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   const area = () =>
     roomAt(x, z)?.name ||
     active() ||
-    (world.passage.at(x,z)?.bridge || (world.passage.at(x, z) ? 'PU underpass' : nearby())) ||
+    (world.level(x,z)?.bridge || (world.level(x, z) ? 'PU underpass' : nearby())) ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
@@ -118,7 +122,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const location = area(),
       school = teaching.find((r) => r.name === location);
     const state = {
-      bridge:world.passage.at(x,z)?.bridge,
+      bridge:world.level(x,z)?.bridge,
       academic: !!school,
       dining: location === 'Main Cafeteria',
       section: school && inside(x, z) ? (school.uv(x, z)[0] > 5.48 ? 'Office' : 'Classroom') : '',
@@ -129,6 +133,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       paused,
       area: location,
       room: inside(x, z),
+      scan: lastScan,
       high: camera.high,
       full: camera.full,
       closest: view === 1 || camera.closest,
@@ -167,6 +172,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     clear();
     framing = null;
     [x, z, yaw] = stops[i].slice(1);
+    world.surface();
     heading = face = yaw;
     pitch = i === 0 ? (cam.aspect < 1 ? 0.07 : 0.077) : 0.13;
     view = 0;
@@ -183,6 +189,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   }
   function travel(u, v, focus) {
     const [a, b] = local(u * mini.cx * 2, -v * mini.cz * 2);
+    world.surface();
     if (!contains(world.boundary, a, b)) return false;
     world.stream(a, b);
     // A point inside a building or on water snaps to a nearby open spot.
@@ -195,6 +202,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         selected = null;
         x = X;
         z = Z;
+        world.follow(x, z);
         // On portrait displays keep the name on the rightmost blue bay in frame.
         const target =
           focus?.[0] === 'Faisal Auditorium' && cam.aspect < 1 ? local(5037.57, -1001.04) : focus?.slice(3);
@@ -328,6 +336,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         if (k === 'KeyT') ride = ride === 'scooter' ? false : 'scooter';
         if (k === 'KeyF') ride = false;
       }
+      if (k === 'KeyE') scanCard();
       if (k === 'KeyV') {
         view = camera.high ? 0 : (view + 1) % 3;
         camera.reset();
@@ -347,7 +356,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space' && e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')) return;
     if (
-      !/^(Key[WASDVRBPTF]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(
+      !/^(Key[WASDVRBPTFE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|Space|Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(
         e.code,
       )
     )
@@ -409,7 +418,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     if (!click || paused) return;
     if (tap && performance.now() - tap.at < 410 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 32) {
       const { left, top, width, height } = canvas.getBoundingClientRect();
-      plane.constant = -0.08 - (world.passage.at(x, z)?.floor ?? 0);
+      plane.constant = -0.08 - (world.level(x, z)?.floor ?? 0);
       const pt = camera.groundPoint(
         { x: (2 * (e.clientX - left)) / width - 1, y: 1 - (2 * (e.clientY - top)) / height },
         ray,
@@ -420,7 +429,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
         path = route(x, z, x + k * (pt[0] - x), z + k * (pt[1] - z), world.blocked);
         if (path.length) {
           const [u, v] = path[path.length - 1];
-          cursor.position.set(u, 0.133 + (world.passage.at(u, v)?.floor ?? 0), v);
+          cursor.position.set(u, 0.133 + (world.level(u, v)?.floor ?? 0), v);
         }
       }
       tap = null;
@@ -599,6 +608,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       const oldX = x,
         oldZ = z;
       for (let j = 0; j < steps; j++) {
+        world.follow(x, z);
         if (!world.blocked(x + (vx * dt) / steps, z)) x += (vx * dt) / steps;
         if (!world.blocked(x, z + (vz * dt) / steps)) z += (vz * dt) / steps;
       }
@@ -621,6 +631,11 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       const rate = view === 1 ? 12 : ride ? 8 : 6.5;
       const step = clamp(diff * (1 - Math.exp(-rate * dt)), -5 * dt, 5 * dt);
       yaw += Math.abs(diff) < 0.0002 ? diff : step;
+    }
+    const scan = door(x, z, dt);
+    if (scan !== lastScan) {
+      lastScan = scan;
+      info();
     }
     const zoom = camera.step(dt, yaw);
     const indoor = inside(x, z);
@@ -660,7 +675,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const armYaw = yaw - offset * (cam.aspect < 1 ? 0.185 : 0.38);
     const dx = Math.sin(armYaw) * Math.cos(angle),
       dz = Math.cos(armYaw) * Math.cos(angle);
-    const pathLevel = world.passage.at(x, z);
+    const pathLevel = world.level(x, z);
     let range = d;
     for (let s = 0.24; !pathLevel?.bridge && s <= d && angle < 1.12; s += 0.235)
       if (world.blocked(x + dx * s, z + dz * s, true)) {
@@ -677,7 +692,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     );
     if(pathLevel?.bridge && !camera.high) cam.position.y += pathLevel.floor + (view===0 ? .38 : 0);
     else if (pathLevel && !camera.high) {
-      const eyeLevel = world.passage.at(cam.position.x, cam.position.z, 6);
+      const eyeLevel = world.level(cam.position.x, cam.position.z, 6);
       const floor = eyeLevel?.floor ?? 0;
       cam.position.y += floor;
       if (eyeLevel?.covered || pathLevel.covered) {
@@ -719,11 +734,30 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   jump(0);
   raf = requestAnimationFrame(tick);
   return {
+    // Jump to an exact grid position when checking the scene in development.
+    ...(import.meta.env.DEV && {
+      pose(e, n, u, v, tilt = 0.12, mode = false, angle = 0) {
+        clear();
+        [x, z] = local(e, n);
+        const [a, b] = local(u, v);
+        face = heading = yaw = Math.atan2(x - a, z - b);
+        pitch = tilt;
+        ride = mode;
+        view = angle;
+        framing = selected = null;
+        camera.reset();
+        world.surface();
+        world.follow(x, z);
+        world.stream(x, z);
+      },
+      scanCard, library, stats: () => ({ x, z, grid: grid(x, z), calls: gl.info.render.calls, triangles: gl.info.render.triangles, frame }),
+      world, scene,
+    }),
     action,
     visitRoom,
     visitMapped,
     crossBridge(){
-      const level=world.passage.at(x,z);
+      const level=world.level(x,z);
       const crossing=world.passage.bridges.find(b=>b.id===level?.id);
       if(!crossing)return;
       const {points,spans}=crossing;

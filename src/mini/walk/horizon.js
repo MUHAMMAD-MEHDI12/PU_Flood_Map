@@ -51,7 +51,7 @@ export function horizon(scene, buildings, roads, trees) {
     quad(edge(x - a, z - b), edge(x + a, z + b), edge(u + a, v + b), edge(u - a, v - b));
     finish(road);
   }
-  const greens = ['#427135', '#65883f', '#356347', '#53763e'];
+  const greens = ['#3d5a2c', '#4f6b35', '#34512f', '#466433'];
   for (const tree of trees) {
     const [x, z, r, i] = tree,
       h = tree[4] || 2.65 + 0.93 * r,
@@ -66,19 +66,13 @@ export function horizon(scene, buildings, roads, trees) {
       root(x, z + 0.13 * r),
       stem,
     );
-    const top = vertex(x, h + 0.91 * r, z, paint, 1.36),
-      bottom = vertex(x, h - 0.82 * r, z, paint, 0.52);
-    const crown = [
-      vertex(x + r, h, z, paint),
-      vertex(x, h, z + r, paint, 1.1),
-      vertex(x - r, h, z, paint, 0.9),
-      vertex(x, h, z - r, paint, 0.78),
-    ];
-    for (let j = 0; j < 4; j++) {
-      const a = crown[j],
-        b = crown[(j + 1) % 4];
-      indices.push(top, a, b, bottom, b, a);
-    }
+    const top = vertex(x, h + 0.78 * r, z, paint, 1.3),
+      bottom = vertex(x, h - 0.62 * r, z, paint, 0.5);
+    const crown = Array.from({ length: 6 }, (_, j) => {
+      const a = (j * Math.PI) / 3 + i;
+      return vertex(x + r * Math.cos(a), h + (j % 2 ? 0.3 : -0.12) * r, z + r * Math.sin(a), paint, 0.94 + 0.17 * Math.sin(a + 0.8));
+    });
+    for (let j = 0; j < 6; j++) indices.push(top, crown[j], crown[(j + 1) % 6], bottom, crown[(j + 1) % 6], crown[j]);
     finish(tree);
   }
   const geometry = new T.BufferGeometry();

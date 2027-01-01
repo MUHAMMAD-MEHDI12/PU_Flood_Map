@@ -3,6 +3,7 @@ import { avenue, departments, doorway } from './academic';
 import * as T from 'three';
 import type { SceneData } from './engine';
 import { Pieces } from './students';
+import { masonry } from './walk/surfaces';
 
 // Positions in the original scene grid (east, north, metres). The last pair is
 // the focus, not a replacement footprint. MPPL is an estimate from the PU guide.
@@ -113,8 +114,11 @@ const heights: Record<number, number> = {
   290: 12.6,
   581: 11.7,
 };
+// Single-storey cafés and shops curving round the old cricket oval.
+const market = (id: number) => id >= 1751 && id <= 1762;
 export function styleBuilding(b: SceneData['buildings'][number], id: number) {
   if (id === 1453) return { ...b, h: 9.06 };
+  if (market(id)) return { ...b, h: 4.3 };
   if (heights[id]) return { ...b, h: heights[id], c: 1 };
   // Cap ordinary blocks at three storeys. Keep smaller footprints low and
   // preserve the separate architectural models above.
@@ -181,6 +185,7 @@ export function architecture(
           key === 'box' ? (halls.has(id) && !hallPlans.some((p) => p.id === id) ? 750 : 2600) : 460,
           geo,
         );
+        if (key === 'box') masonry(mesh.material as T.Material);
         mesh.castShadow = mesh.receiveShadow = true;
         group.add(mesh);
         shapes.set(key, mesh);
@@ -764,7 +769,7 @@ export function architecture(
   // PU Main Library. The northwest portico is centred on the projecting
   // entrance bay. The pediment, round columns and tile sign follow the photos.
   {
-    const {wall,box,post,door,window,label,garden,path,walkers,finish}=shop(1380);
+    const {wall,box,post,window,label,garden,path,walkers,finish}=shop(1380);
     const r=data.buildings[1380].r;
     for(let j=0;j<r.length/2;j++){
       const len=wall(j);
@@ -775,8 +780,8 @@ export function architecture(
       box(cream,0,10.82,.17,len,.34,.68);
     }
     wall(16);
-    box(brick,0,5.3,.25,6.8,10.6,.55);
-    door(0,.7);
+    for(const s of [-1,1])box(brick,s*2.55,5.3,.25,1.7,10.6,.55);
+    box(brick,0,6.93,.25,3.4,7.34,.55);
     box(cream,0,3.48,.64,6.8,.28,.48);
     label('پنجاب یونیورسٹی لائبریری|PUNJAB UNIVERSITY LIBRARY',0,4.49,.92,6.35,1.58,navy,'#ffdfa4',true);
     for(const x of [-8,-5.7,-3.4,3.4,5.7,8]){

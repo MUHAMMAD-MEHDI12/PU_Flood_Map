@@ -63,7 +63,7 @@ export function life(scene, data, world, low) {
     const tooClose = (u, v) => Math.hypot(u - eye.x, v - eye.z) < 1.5 && eye.y < 3.2;
     p.reset();
     world.buses.begin(x, z);
-    const path = world.passage.at(x, z);
+    const path = world.level(x, z);
     if (Math.abs(x) < 110 && Math.abs(z) < 115) security(x, z, t, dt);
     if (!hide) {
       p.place(x, z, yaw, 0.061 + (path?.floor ?? 0));
@@ -75,6 +75,7 @@ export function life(scene, data, world, low) {
       } else student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
     }
     world.places.draw(p, t, x, z);
+    world.extras.draw(p, t, x, z);
     if (!rain)
       for (const hall of corridors) {
         const center = (-hall.court - hall.depth + 3.8) / 2;
@@ -156,7 +157,7 @@ export function life(scene, data, world, low) {
       cycle(p, t * 3.5);
     }
     walk(x, z, t, (u, v, angle, height, size, id, stride, covered) => {
-      if (p.packs.soft.count > 1650 || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
+      if (p.packs.torso.count > 130 || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
       p.place(u, v, angle, height, size);
       student(p, id, stride, 1, 'walk', rain && !covered);
     });

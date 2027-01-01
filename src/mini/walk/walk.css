@@ -671,3 +671,92 @@
     max-height: 38dvh;
   }
 }
+
+/* Library card reader */
+.walk-scan {
+  position: absolute;
+  left: 50%;
+  bottom: 158px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 12px;
+  background: #10283aeb;
+  color: #fff;
+  font-size: 15px;
+  white-space: nowrap;
+  z-index: 4;
+}
+.walk-scan i {
+  position: relative;
+  width: 54px;
+  height: 34px;
+  border-radius: 5px;
+  background: linear-gradient(#1f5f9a 0 10px, #f5f1e4 10px);
+  overflow: hidden;
+  font-style: normal;
+}
+.walk-scan i b {
+  position: absolute;
+  left: 5px;
+  top: 0;
+  font-size: 7px;
+  line-height: 10px;
+}
+.walk-scan i::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 14px;
+  width: 12px;
+  height: 15px;
+  background: #8aa0ae;
+  box-shadow: 18px 2px 0 -4px #55646e, 26px 2px 0 -4px #55646e;
+}
+.walk-scan i span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #44e08a;
+  opacity: 0;
+}
+.walk-scan-reading i span {
+  opacity: 1;
+  animation: walk-card 0.9s linear;
+}
+@keyframes walk-card {
+  to {
+    transform: translateX(52px);
+  }
+}
+.walk-scan button {
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0b53c;
+  color: #17242e;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.walk-scan button:focus-visible {
+  outline: 3px solid #fff;
+}
+.walk-scan kbd {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #17242e;
+  color: #fff;
+  font-size: 12px;
+}
+.walk-scan-open strong {
+  color: #7af0ae;
+}
+@media (max-width: 620px) {
+  .walk-scan {
+    bottom: 215px;
+  }
+}

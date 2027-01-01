@@ -1,0 +1,403 @@
+import * as T from 'three';
+import { Pieces } from '../students';
+import { footprint, gateOffset } from '../survey';
+import { doorway } from '../academic';
+import { HALF } from '../engine';
+import { frame, colliders, site } from './sites';
+import { student, motorbike, vehicle } from './models';
+import { masonry, crown, leafTexture } from './surfaces';
+import { prepareLibrary, fitLibrary } from './library';
+import { sportsGrounds } from './sports';
+
+const dist = (x, y, a, b, c, d) => {
+  const p = c - a, q = d - b, t = Math.max(0, Math.min(1, ((x - a) * p + (y - b) * q) / (p * p + q * q || 1)));
+  return Math.hypot(x - a - t * p, y - b - t * q);
+};
+// Places requested by the campus owner. Positions come from the mapped
+// polygons, satellite views and the owner's description, in grid metres.
+export function campusExtras(scene, data, local, low, { passage, tunnels, over, contains }) {
+  prepareLibrary(data, local);
+  const solid = colliders(), trees = [], keepOut = [], sites = [], crowd = [];
+  const grounds = sportsGrounds(scene, local, low, solid);
+  // ---- Helpers on the grid
+  const segs = [];
+  data.roads.forEach((e, id) => {
+    if (e.t) return;
+    for (let i = 0; i + 3 < e.p.length; i += 2) segs.push({ id, c: e.c, w: HALF[e.c], a: e.p[i], b: e.p[i + 1], u: e.p[i + 2], v: e.p[i + 3] });
+  });
+  const cells = new Map();
+  for (const s of segs) {
+    const r = 24;
+    for (let i = Math.floor((Math.min(s.a, s.u) - r) / 40); i <= Math.floor((Math.max(s.a, s.u) + r) / 40); i++)
+      for (let j = Math.floor((Math.min(s.b, s.v) - r) / 40); j <= Math.floor((Math.max(s.b, s.v) + r) / 40); j++) {
+        const k = i + ',' + j;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(s);
+      }
+  }
+  const around = (x, y) => cells.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || [];
+  // Smallest gap between a point and any road edge.
+  const roadGap = (x, y, skip) => around(x, y).reduce((m, s) => (skip?.(s) ? m : Math.min(m, dist(x, y, s.a, s.b, s.u, s.v) - s.w)), Infinity);
+  const ring = (r) => Array.from({ length: r.length / 2 }, (_, i) => [r[2 * i], r[2 * i + 1]]);
+  const water = data.water.map(ring);
+  const shells = data.buildings.map((b) => {
+    const r = ring(b.r), xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
+    return { r, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  });
+  const inBuilding = (x, y, pad = 0) => shells.some(({ r, box: [a, b, c, d] }) => x > a - pad && x < c + pad && y > b - pad && y < d + pad && contains(r, x, y));
+
+  // ---- Walls. Panels are batched in chunks and hidden when far away.
+  const chunks = new Map();
+  function chunk(x, z) {
+    const k = Math.floor(x / 190) + ',' + Math.floor(z / 190);
+    if (!chunks.has(k)) chunks.set(k, { x: (Math.floor(x / 190) + 0.5) * 190, z: (Math.floor(z / 190) + 0.5) * 190, parts: [], hedge: [] });
+    return chunks.get(k);
+  }
+  const base = new T.Object3D();
+  const mat = (x, z, a) => { base.position.set(x, 0, z); base.rotation.set(0, a, 0); base.updateMatrix(); return base.matrix.clone(); };
+  function panel(p, q, style) {
+    const [x, z] = local(...p), [u, v] = local(...q), l = Math.hypot(u - x, v - z), a = Math.atan2(u - x, v - z), m = mat((x + u) / 2, (z + v) / 2, a), c = chunk(x, z);
+    const add = (...args) => c.parts.push([m, ...args]);
+    if (style === 'boundary') {
+      add('#a4583f', 0, 0.95, 0, 0.24, 1.9, l + 0.02);
+      add('#d9d2c2', 0, 1.95, 0, 0.36, 0.11, l + 0.02);
+      add('#a4583f', 0, 1.25, l / 2, 0.42, 2.5, 0.42);
+      add('#e2dccd', 0, 2.55, l / 2, 0.54, 0.12, 0.54);
+      add('#36424a', 0, 2.16, 0, 0.05, 0.05, l); add('#36424a', 0, 2.44, 0, 0.05, 0.05, l);
+      for (let k = -l / 2 + 0.3; k < l / 2 - 0.2; k += 0.52) add('#36424a', 0, 2.3, k, 0.035, 0.66, 0.035);
+    } else {
+      // Plastered walls with a brick base beside the canal roads.
+      add('#a4583f', 0, 0.4, 0, 0.26, 0.8, l + 0.02);
+      add('#d4cbb8', 0, 1.35, 0, 0.2, 1.12, l + 0.02);
+      add('#e6dfd0', 0, 1.96, 0, 0.34, 0.11, l + 0.02);
+      add('#c3b8a2', 0, 1.06, l / 2, 0.38, 2.12, 0.38);
+    }
+    solid.add({ x: (x + u) / 2, z: (z + v) / 2, angle: a, point: () => [(x + u) / 2, (z + v) / 2] }, 0, 0, 0.3, l + 0.1);
+  }
+  const blockedByPassage = (x, z) => {
+    const t = tunnels.at(x, z, 10.5);
+    return (t && !t.covered) || over.at(x, z, 4.6);
+  };
+  function runWall(points, style, valid) {
+    let last = null, open = [];
+    for (const p of points) {
+      const ok = p && valid(p);
+      if (ok && last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 9) panel(last, p, style);
+      else if (ok && !last) open.push(p);
+      if (!ok && last) open.push(last);
+      last = ok ? p : null;
+    }
+    return open;
+  }
+  // 1. The whole campus boundary, nudged inward wherever a road covers it.
+  const gatePosts = [];
+  {
+    const r = ring(footprint), samples = [];
+    for (let i = 0; i < r.length; i++) {
+      const [a, b] = r[i], [c, d] = r[(i + 1) % r.length], l = Math.hypot(c - a, d - b);
+      if (l < 0.1) continue;
+      const n = Math.max(1, Math.round(l / 3.6));
+      for (let k = 0; k < n; k++) {
+        const x = a + ((c - a) * k) / n, y = b + ((d - b) * k) / n;
+        let nx = -(d - b) / l, ny = (c - a) / l;
+        if (!contains(r, x + nx * 1.5, y + ny * 1.5)) [nx, ny] = [-nx, -ny];
+        // Roads that run along the wall push it in. Crossing roads leave a gate.
+        const along = (s) => Math.abs(((s.u - s.a) * (c - a) + (s.v - s.b) * (d - b)) / (l * Math.hypot(s.u - s.a, s.v - s.b) || 1)) < 0.8;
+        let put = null;
+        for (const off of [0, 1.5, 3, 5, 7, 9, 12, 15]) {
+          const X = x + nx * off, Y = y + ny * off;
+          if (roadGap(X, Y, along) > 1.4) { put = [X, Y]; break; }
+        }
+        samples.push(put);
+      }
+    }
+    samples.push(samples[0]);
+    const ends = runWall(samples, 'boundary', ([x, y]) => {
+      const [a, b] = local(x, y);
+      return roadGap(x, y) > 1.1 && !inBuilding(x, y, 1) && !water.some((w) => contains(w, x, y)) && !(Math.abs(a) < 21 && Math.abs(b - gateOffset) < 30) && !blockedByPassage(a, b);
+    });
+    gatePosts.push(...ends);
+  }
+  // 2. Both canal roads: walls toward the university and the hostels, with
+  // close planting that screens the water from either side.
+  const inner = water[0];
+  const middle = [];
+  for (let i = 0; i < inner.length / 2; i++) { const j = inner.length - 1 - i; middle.push([(inner[i][0] + inner[j][0]) / 2, (inner[i][1] + inner[j][1]) / 2]); }
+  const canalGap = (x, y) => middle.slice(1).reduce((m, [c, d], i) => Math.min(m, dist(x, y, ...middle[i], c, d)), Infinity);
+  const canal = segs.filter((s) => s.c <= 2 && canalGap((s.a + s.u) / 2, (s.b + s.v) / 2) < 34);
+  const isCanal = new Set(canal);
+  const plant = (x, y, r, tall) => {
+    const [a, b] = local(x, y);
+    if (tunnels.at(a, b, 11) || over.at(a, b, 5) || inBuilding(x, y, 1) || roadGap(x, y) < 0.55) return;
+    trees.push([a, b, r, trees.length * 7 + 3, tall]);
+  };
+  for (const s of canal) {
+    const l = Math.hypot(s.u - s.a, s.v - s.b), dx = (s.u - s.a) / l, dy = (s.v - s.b) / l;
+    if (l < 2) continue;
+    const mx = (s.a + s.u) / 2, my = (s.b + s.v) / 2, out = canalGap(mx - dy * 6, my + dx * 6) > canalGap(mx + dy * 6, my - dx * 6) ? 1 : -1;
+    const at = (d, off) => [s.a + dx * d - dy * off * out, s.b + dy * d + dx * off * out];
+    const points = [];
+    for (let d = 0, n = Math.max(1, Math.round(l / 3.4)); d <= n; d++) points.push(at((l * d) / n, s.w + 6.2));
+    runWall(points, 'canal', ([x, y]) => {
+      const [a, b] = local(x, y);
+      return roadGap(x, y, (o) => isCanal.has(o)) > 3.2 && roadGap(x, y) > 2 && !inBuilding(x, y, 2) && !blockedByPassage(a, b);
+    });
+    for (let d = 2; d < l; d += low ? 10 : 7.2) {
+      const k = Math.sin(d * 3.7 + s.a), tall = 8.4 + 2.2 * Math.abs(k);
+      plant(...at(d + k, s.w + 3.4), 3.5 + 0.7 * k, tall);
+      plant(...at(d + 3.6, s.w + 10.4 + k), 3.9 + 0.5 * k, tall + 1.2);
+      plant(...at(d + 2.4, -(s.w + 1.5)), 3.3 + 0.5 * k, tall - 0.8);
+    }
+    for (let d = 0; d < l; d += 1.25) {
+      const [x, y] = at(d, -(s.w + 1.25)), [a, b] = local(x, y);
+      if (roadGap(x, y) < 0.4 || tunnels.at(a, b, 4.5) || over.at(a, b, 3)) continue;
+      chunk(a, b).hedge.push([a, b, d + s.a]);
+    }
+  }
+  // ---- Build chunk meshes
+  const leaves = crown(low ? 10 : 16), foliage = leafTexture(), brickwork = masonry(new T.MeshLambertMaterial());
+  for (const c of chunks.values()) {
+    c.group = new T.Group();
+    scene.add(c.group);
+    const walls = new Pieces(c.parts.length || 1);
+    walls.material.dispose(); walls.material = brickwork;
+    for (const part of c.parts) walls.part(...part);
+    const hedge = new Pieces(c.hedge.length || 1, leaves);
+    Object.assign(hedge.material, { map: foliage, alphaTest: 0.42, side: T.DoubleSide });
+    for (const [x, z, k] of c.hedge) hedge.part(mat(x, z, k), ['#4d6d35', '#5d7a3c', '#426331'][Math.abs(Math.round(k * 3)) % 3], 0, 0.85, 0, 1.05, 1.05 + 0.15 * Math.sin(k * 5), 1.05);
+    for (const m of [walls, hedge]) {
+      m.finish(); m.computeBoundingSphere(); m.frustumCulled = true; m.receiveShadow = true; m.castShadow = m === walls;
+      if (m.count) c.group.add(m);
+    }
+    c.parts = c.hedge = null;
+  }
+  // Brick gate pillars where a road passes through the boundary.
+  const posts = new Pieces(gatePosts.length * 4 + 4);
+  masonry(posts.material);
+  for (const [x, y] of gatePosts) {
+    const [a, b] = local(x, y), m = mat(a, b, 0);
+    posts.part(m, '#a4583f', 0, 1.55, 0, 0.9, 3.1, 0.9); posts.part(m, '#e6dfd0', 0, 3.16, 0, 1.15, 0.16, 1.15); posts.part(m, '#1c4a78', 0, 2.4, 0, 0.93, 0.5, 0.93); posts.part(m, '#fff3cf', 0, 3.42, 0, 0.34, 0.36, 0.34);
+    solid.add({ x: a, z: b, angle: 0, point: () => [a, b] }, 0, 0, 0.9, 0.9);
+  }
+  posts.finish(); posts.castShadow = true; scene.add(posts);
+
+  // ---- 3. Bike parking, on the right of Faisal Auditorium as you face it.
+  const paint = ['#a8322b', '#1f2226', '#23508a', '#a8322b', '#3a3d42', '#1f2226', '#8d1f2b', '#c9ccce'];
+  function shed(s, u, v, len, turn = 0) {
+    s.at(u, v, turn);
+    for (let k = -len / 2; k <= len / 2 + 0.01; k += len / Math.ceil(len / 4)) for (const q of [-1.5, 1.5]) s.rod('#4b555b', k, 1.3, q, 0.09, 2.6 + (q > 0 ? 0.3 : 0), 0.09);
+    s.box('#8fa0a4', 0, 2.78, 0, len + 0.8, 0.05, 4, -0.1);
+    for (let k = -len / 2; k < len / 2; k += 0.5) s.box('#7d8e92', k, 2.82, 0, 0.06, 0.04, 4, -0.1);
+  }
+  function bikes(s, u, v, len, turn, seed) {
+    const n = Math.floor(len / 0.82);
+    for (let k = 0; k < n; k++) {
+      if ((k * 7 + seed) % 11 === 0) continue;
+      const a = u + (k - (n - 1) / 2) * 0.82 * Math.cos(turn), b = v - (k - (n - 1) / 2) * 0.82 * Math.sin(turn);
+      s.at(a, b, turn + 0.05 * Math.sin(k * 5 + seed));
+      motorbike(s, paint[(k * 3 + seed) % 8]);
+    }
+    if (turn) solid.add(s.f, u, v, 2, len); else solid.add(s.f, u, v, len, 2);
+  }
+  {
+    const f = frame(local, 5006, -969, 0.625, 0.78), s = site(scene, f, 150, { box: 1900, rod: 2400, soft: 260, ball: 130 });
+    s.at(0, 0);
+    s.box('#8b8a85', 0, 0.02, 0, 25, 0.05, 32);
+    for (const v of [-10.5, -3, 4.5, 12]) { shed(s, 0, v, 20); bikes(s, 0, v, 19.5, 0, Math.round(v + 20)); for (const k of [-10, 10]) solid.add(f, k, v, 0.2, 3); }
+    s.at(0, 0);
+    for (const k of [-11.4, 11.4]) s.rod('#525b60', k, 1.5, 16.2, 0.09, 3, 0.09);
+    s.sign('BIKE PARKING|FAISAL AUDITORIUM', 9.4, 2.65, 16.25, 3.9, 1, 0, { bg: '#124a78' });
+    s.sign('P', 6.6, 2.65, 16.25, 1, 1, 0, { bg: '#1c63b0' });
+    s.box('#e9e4d6', -11.3, 1.15, 15, 1.5, 2.3, 1.5); s.box('#124a78', -11.3, 2.4, 15, 1.9, 0.18, 1.9); s.box('#33454f', -11.3, 1.5, 15.77, 1, 0.8, 0.03); solid.add(f, -11.3, 15, 1.5, 1.5);
+    crowd.push({ f, u: -9.6, v: 15.6, turn: Math.PI, id: 33, mode: 'guard' }, { f, u: 2, v: -6.7, turn: 0.4, id: 9, mode: 'stand' }, { f, u: 3.1, v: -6.4, turn: -1.3, id: 21, mode: 'stand' });
+    keepOut.push([f, 14.5, 18]); sites.push(s.done());
+  }
+  // ---- 4. Meezan Bank ATM on the left of the masjid near Faisal Auditorium.
+  {
+    const f = frame(local, 5047.6, -948.9, 0.66, 0.75), s = site(scene, f, 130, { box: 120 });
+    s.at(0, 0);
+    s.box('#c9c3b6', 0, 0.07, 0.9, 5, 0.14, 5.6);
+    s.box('#f1f0ec', 0, 1.6, -1.35, 3.6, 3.1, 0.18);
+    for (const k of [-1, 1]) s.box('#f1f0ec', k * 1.72, 1.6, -0.05, 0.18, 3.1, 2.7);
+    s.box('#5b2a78', 0, 3.3, 0.05, 4, 0.62, 3.2); s.box('#3e8a57', 0, 2.94, 0.05, 4.02, 0.09, 3.22);
+    s.box('#2b3136', 0, 1.35, -1.02, 0.95, 1.95, 0.5); s.box('#6fb7c9', 0, 1.72, -0.76, 0.46, 0.34, 0.03); s.box('#9aa2a6', 0, 1.36, -0.73, 0.4, 0.05, 0.1); s.box('#c9ced0', 0.3, 1.5, -0.76, 0.14, 0.05, 0.03);
+    s.box('#fffbe9', 0, 2.88, -0.2, 1.2, 0.05, 0.4);
+    for (const k of [-1, 1]) s.box('#a9c4c9', k * 1.15, 1.5, 1.28, 0.9, 2.7, 0.04);
+    s.sign('MEEZAN BANK', 0, 3.32, 1.67, 3.6, 0.5, 0, { bg: '#5b2a78' });
+    s.sign('MEEZAN BANK  ATM', -2.02, 3.32, 0.05, 3, 0.48, -Math.PI / 2, { bg: '#5b2a78' });
+    s.sign('ATM', 0, 2.48, -1.24, 1.5, 0.42, 0, { bg: '#3e8a57' });
+    s.box('#4a5358', 2.9, 1.9, 1.6, 0.12, 3.8, 0.12); s.sign('ATM|24 HOURS', 2.9, 3.5, 1.68, 1.3, 1, 0, { bg: '#3e8a57' });
+    solid.add(f, 0, -1.2, 3.8, 0.8); for (const k of [-1, 1]) solid.add(f, k * 1.72, 0, 0.2, 2.7);
+    crowd.push({ f, u: 0, v: -0.25, turn: 0, id: 15, mode: 'stand' }, { f, u: -0.2, v: 2.3, turn: 0.1, id: 27, mode: 'stand' }, { f, u: 2.3, v: 0.5, turn: Math.PI, id: 37, mode: 'guard' });
+    keepOut.push([f, 4.6, 5.6]); sites.push(s.done());
+  }
+  // ---- 5. Clock tower on the green at the CHEP crossing.
+  const hands = [];
+  {
+    const f = frame(local, 4787.5, -1126.5, 0.62, -0.78), s = site(scene, f, 420, { box: 260, rod: 40 });
+    masonry(s.packs.box.material);
+    s.at(0, 0);
+    for (const [w, y, h] of [[5.6, 0.15, 0.3], [4.6, 0.45, 0.3], [3.6, 0.75, 0.3]]) s.box('#cfc8b9', 0, y, 0, w, h, w);
+    s.box('#9c4f3a', 0, 5.2, 0, 2.3, 8.8, 2.3);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box('#e4ddcd', a * 1.12, 5.3, b * 1.12, 0.34, 9, 0.34);
+    for (const y of [1.2, 4, 7]) s.box('#e4ddcd', 0, y, 0, 2.56, 0.2, 2.56);
+    for (let q = 0; q < 4; q++) { s.at(0, 0, (q * Math.PI) / 2); s.box('#2f3b40', 0, 2.6, 1.16, 0.8, 1.9, 0.04); s.box('#2f3b40', 0, 5.5, 1.16, 0.55, 1.9, 0.04); for (let j = 0; j < 7; j++) s.box('#e4ddcd', 0, 4.75 + j * 0.25, 1.19, 0.56, 0.05, 0.04); }
+    s.at(0, 0);
+    s.box('#e9e3d5', 0, 11.2, 0, 3.5, 3.5, 3.5); s.box('#1c4a78', 0, 9.5, 0, 3.8, 0.22, 3.8); s.box('#1c4a78', 0, 13.05, 0, 4, 0.26, 4);
+    s.cap('#2f6a58', 0, 14.3, 0, 4.4, 2.3, 4.4); s.rod('#d5a748', 0, 15.8, 0, 0.09, 1.1, 0.09);
+    const dial = document.createElement('canvas'); dial.width = dial.height = 512;
+    const g = dial.getContext('2d'); g.translate(256, 256);
+    g.fillStyle = '#14375c'; g.beginPath(); g.arc(0, 0, 254, 0, 7); g.fill(); g.fillStyle = '#fbf7ea'; g.beginPath(); g.arc(0, 0, 232, 0, 7); g.fill();
+    g.fillStyle = '#16222e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 52px Georgia';
+    for (let h = 1; h <= 12; h++) g.fillText(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][h - 1], 176 * Math.sin((h * Math.PI) / 6), -176 * Math.cos((h * Math.PI) / 6));
+    for (let k = 0; k < 60; k++) { g.save(); g.rotate((k * Math.PI) / 30); g.fillRect(-(k % 5 ? 1.5 : 4), -228, k % 5 ? 3 : 8, k % 5 ? 12 : 20); g.restore(); }
+    const map = new T.CanvasTexture(dial); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+    const face = new T.MeshBasicMaterial({ map, transparent: true }), ink = new T.MeshBasicMaterial({ color: '#16222e' });
+    for (let q = 0; q < 4; q++) {
+      const side = new T.Group(); side.position.set(f.x, 11.2, f.z); side.rotation.y = f.angle + (q * Math.PI) / 2; s.group.add(side);
+      const disc = new T.Mesh(new T.PlaneGeometry(3, 3), face); disc.position.z = 1.77; side.add(disc);
+      for (const [len, w, kind] of [[0.72, 0.13, 'h'], [1.1, 0.085, 'm']]) {
+        const arm = new T.Group(), b = new T.Mesh(new T.BoxGeometry(w, len, 0.03), ink); b.position.y = len / 2 - 0.12; arm.add(b); arm.position.z = kind === 'h' ? 1.81 : 1.84; side.add(arm); hands.push([arm, kind]);
+      }
+    }
+    s.sign('UNIVERSITY OF THE PUNJAB', 0, 9.05, 1.3, 2.5, 0.3, 0, { bg: '#1c4a78' });
+    for (let k = 0; k < 20; k++) { const a = k * 0.314; s.ball(k % 3 ? '#d8862f' : '#b93a32', 3.3 * Math.cos(a), 0.34, 3.3 * Math.sin(a), 0.42, 0.34, 0.42); }
+    solid.add(f, 0, 0, 3.6, 3.6);
+    keepOut.push([f, 5, 5]); sites.push(s.done());
+  }
+  // ---- 6. Undergraduate Centre: a low front gate, flowering hedges and the stair tower.
+  {
+    const d = doorway(data.buildings[1445].r, 3, 0.5), f = frame(local, d.east, d.north, d.nx, d.ny), s = site(scene, f, 190, { box: 900, ball: 900, rod: 200 });
+    masonry(s.packs.box.material);
+    s.at(0, 0);
+    const V = 12.2;
+    for (const k of [-1, 1]) {
+      s.box('#a4583f', k * 3.5, 0.85, V, 0.56, 1.7, 0.56); s.box('#f0ede3', k * 3.5, 1.76, V, 0.72, 0.12, 0.72); s.ball('#fff3cf', k * 3.5, 1.96, V, 0.3, 0.3, 0.3);
+      solid.add(f, k * 3.5, V, 0.56, 0.56);
+      // Leaves stand open.
+      s.at(k * 3.2, V, k * 1.25);
+      for (const y of [0.25, 1.15]) s.box('#1b5f93', -k * 1.3, y, 0, 2.6, 0.06, 0.05);
+      for (let j = 0; j <= 10; j++) s.rod('#1b5f93', -k * j * 0.26, 0.7, 0, 0.035, 1.05, 0.035);
+      s.at(0, 0);
+      s.box('#a4583f', k * 10.3, 0.35, V, 13, 0.7, 0.24); s.box('#f0ede3', k * 10.3, 0.73, V, 13.1, 0.07, 0.34);
+      solid.add(f, k * 10.3, V, 13, 0.3);
+      for (let j = 0; j < 62; j++) {
+        const u = k * (4.4 + j * 0.2), v = V - 0.85 + 0.25 * Math.sin(j * 7);
+        s.ball(j % 2 ? '#3f6a30' : '#55803c', u, 0.55 + 0.2 * Math.sin(j * 3), v, 0.75, 0.8, 0.75);
+        if (j % 2) s.ball(j % 3 ? '#c8352f' : '#e0574a', u, 0.98 + 0.16 * Math.sin(j * 5), v + 0.28 * Math.cos(j * 3), 0.17, 0.15, 0.17);
+      }
+    }
+    s.sign('CENTRE FOR UNDERGRADUATE STUDIES', 10.3, 1.12, V, 5.6, 0.5, 0, { bg: '#1b5f93' });
+    // Open belvedere above the corner stair, as in the owner's photo.
+    const X = -35.6, Y = 11.9;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box('#e9e6dc', X + a * 1.7, Y + 2, -2 + b * 1.7, 0.5, 4, 0.5);
+    s.box('#e9e6dc', X, Y + 0.6, -2, 3.9, 1.2, 3.9); s.box('#e9e6dc', X, Y + 3.7, -2, 3.9, 0.8, 3.9); s.box('#d8d4c8', X, Y + 4.2, -2, 4.4, 0.22, 4.4); s.box('#34302c', X, Y + 2.2, -2, 2.7, 2, 2.7);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box('#e9e6dc', X + a * 1.7, Y + 4.55, -2 + b * 1.7, 0.6, 0.5, 0.6);
+    // Warm light on the ground-floor corridor.
+    for (const k of [-1, 1]) for (let j = 2; j < 8; j++) s.box('#ffc766', k * j * 5.06, 3.56, 1.5, 1.3, 0.06, 0.24);
+    s.at(0, 0);
+    for (const k of [-1, 1]) for (const u of [13, 24, 34]) {
+      s.rod('#8a6b4a', k * u, 1.5, 8.6, 0.28, 3, 0.28);
+      for (let j = 0; j < 9; j++) s.box('#4f7a38', k * u + 0.8 * Math.sin(j * 0.7), 3.05 - 0.2 * (j % 2), 8.6 + 0.8 * Math.cos(j * 0.7), 0.16, 0.03, 1.7, 0.35, j * 0.7);
+      solid.add(f, k * u, 8.6, 0.3, 0.3);
+    }
+    keepOut.push([f, 24, 13]); sites.push(s.done());
+  }
+  // ---- 7. Library parking, to the right of the portico: bikes and cars.
+  {
+    const f = frame(local, 4739, -1521, 0.62, 0.785), s = site(scene, f, 160, { box: 1800, rod: 1500, soft: 260, ball: 90, shade: 40 });
+    s.at(0, 0);
+    s.box('#85847f', 0, 0.02, 0, 31, 0.05, 27);
+    for (const v of [9.6, 3.2]) { shed(s, -5, v, 18); bikes(s, -5, v, 17.5, 0, Math.round(v)); for (const k of [-14, 4]) solid.add(f, k, v, 0.2, 3); }
+    const colors = ['#d9dbd8', '#2c3137', '#8a2b2b', '#c9c5b8', '#3a5675', '#e9e9e5', '#6c7378'];
+    for (let k = 0; k < 9; k++) {
+      const u = -12 + k * 3;
+      s.at(0, 0); s.box('#f3f0e4', u - 1.5, 0.055, -8.6, 0.09, 0.012, 5);
+      if (k === 3 || k === 7) continue;
+      s.at(u, -8.6, k % 2 ? 0 : Math.PI, 0.03); vehicle(s, 'car', colors[k % 7], false); solid.add(f, u, -8.6, 1.9, 4.3);
+    }
+    s.at(0, 0);
+    for (let k = 0; k < 3; k++) { s.at(12, 8 - k * 4.4, Math.PI / 2, 0.03); vehicle(s, 'car', colors[(k + 4) % 7], false); solid.add(f, 12, 8 - k * 4.4, 4.3, 1.9); }
+    s.at(0, 0);
+    for (const k of [7.2, 10.8]) s.rod('#525b60', k, 1.5, 13.4, 0.09, 3, 0.09);
+    s.sign('LIBRARY PARKING|CARS  •  BIKES', 9, 2.6, 13.45, 3.9, 1, 0, { bg: '#124a78' });
+    crowd.push({ f, u: 6.4, v: 11.8, turn: Math.PI, id: 41, mode: 'guard' }, { f, u: 4.6, v: -4.6, turn: 1, id: 11, mode: 'stand' });
+    keepOut.push([f, 17, 15]); sites.push(s.done());
+  }
+  // ---- 8. Tall trees on both sides of the road behind the library.
+  {
+    const line = [[4788.8, -1592.3], [4805.4, -1572.5], [4871.6, -1492]];
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = line[i - 1], [c, d] = line[i], l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l;
+      for (let t = 2; t < l; t += 6.4) for (const k of [-1, 1]) {
+        const x = a + dx * t - dy * k * 5.1, y = b + dy * t + dx * k * 5.1, [p, q] = local(x, y);
+        if (roadGap(x, y) < 1 || inBuilding(x, y, 1) || tunnels.at(p, q, 9)) continue;
+        trees.push([p, q, 4.1 + 0.5 * Math.sin(t), trees.length * 5 + 1, 11.4 + 1.5 * Math.sin(t * 1.7)]);
+      }
+    }
+  }
+  // ---- 9. Level crossing above each underpass: a railed deck over the canal,
+  // paving round both portals, and footpaths beside the ramps.
+  for (const q of tunnels.passages) {
+    const f = { x: q.x, z: q.z, angle: q.angle, point: (u, v) => [q.x + u * Math.cos(q.angle) + v * Math.sin(q.angle), q.z - u * Math.sin(q.angle) + v * Math.cos(q.angle)] };
+    const s = site(scene, f, 190, { box: 1500, rod: 300 }), E = q.half;
+    masonry(s.packs.box.material);
+    s.at(0, 0);
+    const tile = '#c9bfaa', rail = '#e9e5d8';
+    s.box(tile, 0, 0.045, 0, 5.4, 0.07, 2 * E);
+    for (let v = -E; v < E; v += 1.2) s.box('#b3a993', 0, 0.083, v, 5.4, 0.006, 0.03);
+    // Water span: deck, parapets and lamps between the two canal roads.
+    let first = null, last = null;
+    for (let v = -E; v <= E; v += 0.5) { const [a, b] = f.point(0, v), c = Math.cos(1); if (data.water.some((r) => contains(ring(r).map(([e, n]) => local(e, n)), a, b))) { first ??= v; last = v; } void c; }
+    if (first !== null) {
+      const mid = (first + last) / 2, len = last - first + 2.4;
+      s.box('#b9ae98', 0, 0.06, mid, 6.2, 0.12, len);
+      for (const k of [-1, 1]) {
+        s.box('#a4583f', k * 2.95, 0.42, mid, 0.26, 0.72, len); s.box(rail, k * 2.95, 0.82, mid, 0.4, 0.1, len);
+        for (const y of [1.02, 1.2]) s.box('#355260', k * 2.95, y, mid, 0.05, 0.05, len);
+        for (let v = -len / 2 + 0.2; v <= len / 2; v += 1.5) s.box('#355260', k * 2.95, 1.02, mid + v, 0.06, 0.42, 0.06);
+        for (const e of [-1, 1]) { s.box('#a4583f', k * 2.95, 0.8, mid + e * len / 2, 0.5, 1.6, 0.5); s.box(rail, k * 2.95, 1.65, mid + e * len / 2, 0.64, 0.1, 0.64); s.rod('#2c3a40', k * 2.95, 2.9, mid + e * len / 2, 0.08, 2.5, 0.08); s.ball('#fff2cb', k * 2.95, 4.25, mid + e * len / 2, 0.38, 0.38, 0.38); }
+        solid.add(f, k * 2.95, mid, 0.4, len);
+      }
+      // Zebra stripes where the walkway meets each canal road.
+      for (const e of [-1, 1]) for (let j = 0; j < 9; j++) s.box('#f4f1e6', 0, 0.09, mid + e * (len / 2 + 1.6 + j * 1.35), 5, 0.012, 0.66);
+    }
+    for (const e of [-1, 1]) {
+      s.box(tile, 0, 0.045, e * (E - 1.9), 19, 0.07, 3);
+      for (const k of [-1, 1]) {
+        s.box(tile, k * 7.7, 0.045, e * (E + 18), 3, 0.07, 42);
+        for (let v = 0; v < 42; v += 1.2) s.box('#b3a993', k * 7.7, 0.083, e * (E - 3 + v), 3, 0.006, 0.03);
+        // Rail on the ramp side of each footpath.
+        for (const y of [0.98, 1.22]) s.box('#355260', k * 5.34, y, e * (E + 18), 0.05, 0.05, 36);
+        for (let v = 0; v <= 36; v += 2) s.box('#355260', k * 5.34, 1.02, e * (E + v), 0.06, 0.46, 0.06);
+      }
+      for (const y of [0.98, 1.22]) s.box('#355260', 0, y, e * E, 10.9, 0.05, 0.05);
+      for (let u = -5; u <= 5; u += 1.25) s.box('#355260', u, 1.02, e * E, 0.06, 0.46, 0.06);
+    }
+    sites.push(s.done());
+  }
+  return {
+    solid, grounds, library: fitLibrary(scene),
+    trees: [...trees, ...grounds.trees],
+    // True when an existing tree can stay.
+    keep: (x, z) => grounds.keep(x, z) && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
+    onDeck: (x, z) => { const t = tunnels.at(x, z, 2.7); return t?.covered; },
+    stream(x, z) {
+      for (const c of chunks.values()) c.group.visible = Math.hypot(c.x - x, c.z - z) < (low ? 380 : 620);
+      for (const s of sites) s.near(x, z);
+      grounds.stream(x, z);
+    },
+    draw(p, t, x, z) {
+      const now = new Date(), minutes = ((now.getUTCHours() + 5) % 24) * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
+      for (const [arm, kind] of hands) arm.rotation.z = -(kind === 'h' ? minutes / 720 : minutes / 60) * 2 * Math.PI;
+      this.library.draw(p, t, x, z);
+      for (const c of crowd) {
+        const [a, b] = c.f.point(c.u, c.v);
+        if (Math.hypot(a - x, b - z) > 60 || Math.hypot(a - x, b - z) < 0.6) continue;
+        p.place(a, b, c.f.angle + c.turn, 0.06);
+        student(p, c.id, t * 0.9 + c.id, 0, c.mode);
+      }
+      grounds.draw(p, t, x, z);
+    },
+  };
+}

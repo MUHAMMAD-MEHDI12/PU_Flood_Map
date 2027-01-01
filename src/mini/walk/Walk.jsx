@@ -92,6 +92,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     let id = requestAnimationFrame(() => {
       try {
         api.current = run(mini, canvas.current, map.current, marker.current, set, leave, startCycling);
+        if (import.meta.env.DEV) window.__walk = api.current;
       } catch (e) {
         console.error(e);
         fail(true);
@@ -267,6 +268,21 @@ export default function Walk({ mini, leave, audio, startCycling }) {
           {room && <button onClick={() => api.current.visitRoom('Outside')}>Outside</button>}
         </nav>
       )}
+      {state.scan && !state.high && (
+        <div className={'walk-scan walk-scan-' + state.scan} role="status">
+          <i aria-hidden="true">
+            <b>PU</b>
+            <span />
+          </i>
+          {state.scan === 'ready' ? (
+            <button onClick={() => act('KeyE')}>
+              Scan student card <kbd>E</kbd>
+            </button>
+          ) : (
+            <strong>{state.scan === 'reading' ? 'Reading card…' : 'Card accepted. Please enter.'}</strong>
+          )}
+        </div>
+      )}
       <div className="walk-controls">
         {state.bridge && <nav><button onClick={()=>api.current.crossBridge()}><Icon name="walk"/>Cross bridge</button></nav>}
         {!room && !state.bridge && (
@@ -371,6 +387,10 @@ export default function Walk({ mini, leave, audio, startCycling }) {
                 )}
               {category === 'Highlights' &&
                 !term && directory.filter(d=>d.bridge===129).map(d=>
+                  <button key={d.name} onClick={()=>api.current.visitMapped(d)?closeMap():warn(true)}>{d.name}</button>
+                )}
+              {category === 'Highlights' &&
+                !term && directory.filter(d=>d.featured).map(d=>
                   <button key={d.name} onClick={()=>api.current.visitMapped(d)?closeMap():warn(true)}>{d.name}</button>
                 )}
               {category === 'Highlights' &&

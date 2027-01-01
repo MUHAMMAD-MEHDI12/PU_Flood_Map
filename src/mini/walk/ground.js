@@ -8,6 +8,9 @@ import { architecture, plainShell } from '../landmarks';
 import { crossings } from './underpass';
 import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
+import { campusExtras } from './campusExtras';
+import { libraryAt, libraryBlocked } from './library';
+import { masonry, worldTexture, windowTexture, crown, leafTexture } from './surfaces';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
 import { texture, landmarks, corridors, rooms, relative, inside } from './places';
@@ -38,12 +41,24 @@ export function campus(scene, data, lp, clearance) {
   const obstacles = [],
     places = landmarks(scene, obstacles),
     boundary = project(data.pu);
-  const grass = texture(512, 512, (g, w) => {
-    g.fillStyle = '#799947';
+  const grass = texture(1024, 1024, (g, w) => {
+    g.fillStyle = '#6f8446';
     g.fillRect(0, 0, w, w);
-    for (let i = 0; i < 44000; i++) {
-      g.fillStyle = i % 2 ? '#49643033' : '#e3e49444';
-      g.fillRect(Math.random() * w, Math.random() * w, 1.5, 3);
+    // Worn, dry and lush patches under short blades.
+    for (let i = 0; i < 150; i++) {
+      const x = Math.random() * w, y = Math.random() * w, r = 30 + Math.random() * 95;
+      for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) {
+        if (x + ox + r < 0 || x + ox - r > w || y + oy + r < 0 || y + oy - r > w) continue;
+        const fill = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        fill.addColorStop(0, ['#8f8a5430', '#4f6d3038', '#7d954a30'][i % 3]);
+        fill.addColorStop(1, '#00000000');
+        g.fillStyle = fill;
+        g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+      }
+    }
+    for (let i = 0; i < 90000; i++) {
+      g.fillStyle = ['#3f57254d', '#a9b56f3d', '#56722f55', '#c2b98a26'][i % 4];
+      g.fillRect(Math.random() * w, Math.random() * w, 1.3, 2 + Math.random() * 3);
     }
   });
   grass.wrapS = grass.wrapT = T.RepeatWrapping;
@@ -108,6 +123,7 @@ export function campus(scene, data, lp, clearance) {
     ...tunnels, bridges:over.bridges,
     at:(x,z,width)=>over.at(x,z,width) ?? tunnels.at(x,z,width)
   };
+  const extras = campusExtras(scene, data, local, lp, { passage, tunnels, over, contains });
   const roads = [];
   for (const e of data.roads) {
     if (e.t) continue;
@@ -173,7 +189,9 @@ export function campus(scene, data, lp, clearance) {
         const [east, south] = grid(x, z);
         return clearance.clear(east, -south);
       }),
-    );
+    )
+    .filter(([x, z]) => extras.keep(x, z))
+    .concat(extras.trees.map(([x, z, r, i, tall]) => [x, z, r, i, tall]));
   // OSM way 30968991. Use the actual bend and leave gaps at junctions.
   const avenue = roads.filter((r) => {
     const [e, n] = grid(r.x, r.z),
@@ -219,7 +237,10 @@ export function campus(scene, data, lp, clearance) {
           )
         )
           continue;
-        fences.push({ a, b, dx, dz, angle: road.a, screen: Math.floor(d / 14) % 3 === 1 });
+        // Open railings and three gateways on the side of the playing fields.
+        const [along, across] = extras.grounds.frame.uv(a, b), field = across > 0;
+        if (field && [40, 117, 232, 345].some((g) => Math.abs(along - g) < 4.5)) continue;
+        fences.push({ a, b, dx, dz, angle: road.a, field, screen: Math.floor(d / 14) % 3 === 1 });
       }
     }
   }
@@ -255,62 +276,20 @@ export function campus(scene, data, lp, clearance) {
   }
   const cube = batch(new T.BoxGeometry(), 18000),
     trunk = batch(new T.CylinderGeometry(0.34, 0.59, 1, 7), 6000),
-    leaf = batch(new T.IcosahedronGeometry(1, 0), 10000),
+    leaf = batch(crown(lp ? 18 : 38), 11000),
     road = batch(new T.BoxGeometry(), 9500, false);
-  // Smooth normals on nearby tree crowns. Mipmapped patches break up large
-  // faces at street level and blend away as the camera pulls back.
-  const canopy = leaf.geometry;
-  const positions = canopy.getAttribute('position');
-  const normals = canopy.getAttribute('normal');
-  for (let j = 0; j < positions.count; j++) {
-    normals.setXYZ(j, positions.getX(j), positions.getY(j), positions.getZ(j));
-  }
-  const foliage = texture(256, 256, (g, w) => {
-    g.fillStyle = '#cbc9c2';
-    g.fillRect(0, 0, w, w);
-    let seed = 7124;
-    function rand() {
-      seed = (Math.imul(1664525, seed) + 1013904223) | 0;
-      return (seed >>> 0) / 4294967296;
-    }
-    for (let j = 0; j < 4700; j++) {
-      const radius = 1.3 + rand() * 5.2;
-      g.fillStyle = ['#4d613077', '#fcffbdaf', '#fcffefa1', '#27453985'][j % 4];
-      g.beginPath();
-      g.ellipse(rand() * w, rand() * w, radius, radius * 0.51, rand() * 3.14, 0, 6.29);
-      g.fill();
-    }
-  });
-  foliage.wrapS = foliage.wrapT = T.RepeatWrapping;
-  foliage.repeat.set(4, 2);
-  leaf.material.map = foliage;
+  // Leaf sprays with outward normals give a soft, uneven outline.
+  Object.assign(leaf.material, { map: leafTexture(), alphaTest: 0.42, side: T.DoubleSide, emissive: new T.Color('#0d1507') });
+  const panes = batch(new T.BoxGeometry(), 7000, false);
+  panes.material.dispose();
+  panes.material = new T.MeshPhongMaterial({ map: windowTexture(), shininess: 90, specular: 0x56646c });
   const patch = batch(new T.CircleGeometry(0.5, 16), 3300, false);
   const curb = batch(new T.BoxGeometry(), 5500, false);
   const shade = batch(new T.CircleGeometry(0.5, 13), 4000, false);
   Object.assign(shade.material, { transparent: true, opacity: lp ? 0.23 : 0.12, depthWrite: false });
   const bricks = batch(new T.BoxGeometry(), 4500);
-  // Project a running bond in metres so long walls retain the same brick size.
-  const bond = texture(512, 512, (g, w) => {
-    g.fillStyle = '#c9b9aa';
-    g.fillRect(0, 0, w, w);
-    for (let j = 0; j < 32; j++)
-      for (let k = -1; k < 16; k++) {
-        const n = 216 + Math.floor(37 * (0.5 + 0.5 * Math.sin(j * 34 + k * 12.76)));
-        g.fillStyle = 'rgb(' + n + ',' + (n - 3) + ',' + (n - 5) + ')';
-        g.fillRect(k * 32 + (j % 2) * 16, j * 16, 31, 15);
-      }
-  });
-  bond.wrapS = bond.wrapT = T.RepeatWrapping;
-  bricks.material.map = bond;
-  bricks.material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <uv_vertex>',
-      `
-      #include <uv_vertex>
-      vMapUv=vec2(position.z*length(instanceMatrix[2].xyz),position.y*length(instanceMatrix[1].xyz))/4.8;
-    `,
-    );
-  };
+  masonry(bricks.material);
+  masonry(cube.material);
   const base = new T.Object3D();
   const at = (x, z, a = 0) => {
     base.position.set(x, 0, z);
@@ -361,6 +340,7 @@ export function campus(scene, data, lp, clearance) {
     lawn.position.set(20 * Math.round(X / 20), 0, 20 * Math.round(Z / 20));
     lastX = X;
     lastZ = Z;
+    extras.stream(X, Z);
     packs.forEach((m) => (m.count = 0));
     roofs.children.forEach((m) => m.geometry.dispose());
     roofs.clear();
@@ -404,9 +384,17 @@ export function campus(scene, data, lp, clearance) {
           if (Math.abs(x + j * Math.sin(a)) > 1 || Math.abs(z + j * Math.cos(a) - 6.35) > 2.7)
             road.part(m, '#fff8dd', 0, 0.045, j, 0.116, 0.008, 2.83);
     }
-    for (const { a, b, angle, screen } of fences) {
-      if (Math.hypot(X - a, Z - b) > 105) continue;
+    for (const { a, b, angle, screen, field } of fences) {
+      if (Math.hypot(X - a, Z - b) > 125) continue;
       const m = at(a, b, angle);
+      if (field) {
+        bricks.part(m, '#a4583f', 0, 0.28, 0, 0.26, 0.56, 3.21);
+        cube.part(m, '#d9d2c2', 0, 0.6, 0, 0.36, 0.09, 3.2);
+        bricks.part(m, '#a4583f', 0, 0.85, 1.6, 0.36, 1.7, 0.36);
+        for (const y of [0.85, 1.5]) cube.part(m, '#3a5663', 0, y, 0, 0.04, 0.05, 3.2);
+        for (let i = -4; i <= 4; i++) cube.part(m, '#3a5663', 0, 1.1, i * 0.34, 0.03, 0.96, 0.03);
+        continue;
+      }
       bricks.part(m, screen ? '#d4c7b6' : '#af7461', 0, 1.11, 0, 0.28, 2.22, 3.21);
       cube.part(m, '#e2d7c5', 0, 2.26, 0, 0.42, 0.13, 3.2);
       cube.part(m, '#dac2ab', 0, 1.16, 1.6, 0.4, 2.32, 0.34);
@@ -425,6 +413,7 @@ export function campus(scene, data, lp, clearance) {
       const roof = new T.Mesh(polygon(ring), roofMat);
       roof.position.y = h;
       roofs.add(roof);
+      rooftop(id, ring, h);
       for (let i = 0; i < ring.length; i++) {
         const [x, z] = ring[i],
           [u, v] = ring[(i + 1) % ring.length],
@@ -433,6 +422,12 @@ export function campus(scene, data, lp, clearance) {
         const m = at((x + u) / 2, (z + v) / 2, Math.atan2(u - x, v - z));
         if (id === 1447 && (i === 0 || i === 7)) {
           bricks.part(m, '#cb897e', 0, h / 2, 0, 0.54, h, l + 0.04);
+          continue;
+        }
+        if (id === 1380 && i === 16) {
+          // Entrance opening for the library doors.
+          for (const s of [-1, 1]) bricks.part(m, '#a75846', 0, h / 2, s * (l + 3.4) / 4, 0.225, h, (l - 3.4) / 2);
+          bricks.part(m, '#a75846', 0, (h + 3.25) / 2, 0, 0.225, h - 3.25, 3.42);
           continue;
         }
         if (id === 1449 && i <= 2) {
@@ -475,9 +470,7 @@ export function campus(scene, data, lp, clearance) {
           for (let y = 1.97; y < h - 1; y += 3.6)
             for (let k = 1.7; k < l - 0.9; k += 3.65) {
               if (y < 5 && Math.abs(k - mid) < 2.7) continue;
-              cube.part(m, '#3b5564', 0, y, k - l / 2, 0.29, 1.76, 1.91);
-              cube.part(m, '#dac9ac', 0, y, k - l / 2, 0.34, 1.8, 0.08);
-              cube.part(m, '#dac9ac', 0, y + 0.33, k - l / 2, 0.34, 0.083, 1.93);
+              panes.part(m, '#ffffff', 0, y, k - l / 2, 0.29, 1.76, 1.91);
               cube.part(m, '#e7d7bf', 0, y - 0.93, k - l / 2, 0.45, 0.135, 2.1);
               cube.part(m, '#fff2db', 0, y + 1, k - l / 2, 0.78, 0.16, 2.46);
             }
@@ -502,12 +495,12 @@ export function campus(scene, data, lp, clearance) {
           if (id === 1371 || id === 1367 || id === 1442 || id === 1445 || id === 1316) {
             for (let y = 2; y < h - 1; y += 3.92)
               for (let k = 1.86; k < l - 1; k += 3.6)
-                cube.part(m, '#354e5e', 0, y, k - l / 2, 0.282, 1.81, 1.64);
+                panes.part(m, '#ffffff', 0, y, k - l / 2, 0.282, 1.81, 1.64);
             continue;
           }
           if (id !== 638 && id !== 1333) cube.part(m, '#eee5d4', 0, h, 0, 0.44, 0.21, l + 0.18);
           if (
-            ![1333, 638, 1472].includes(id) &&
+            ![1333, 638, 1472, 1380].includes(id) &&
             l > 6 &&
             h > 6 &&
             id !== 290 &&
@@ -517,7 +510,10 @@ export function campus(scene, data, lp, clearance) {
             id !== 869 &&
             cube.count < 16300
           ) {
-            for (let y = 5.8; y < h - 0.6; y += 4) cube.part(m, '#36444a', 0, y, 0, 0.26, 1.66, l - 0.9);
+            for (let y = 5.8; y < h - 0.6; y += 4) {
+              const n = Math.max(1, Math.floor((l - 0.9) / 2.3)), w = (l - 0.9) / n;
+              for (let k = 0; k < n; k++) panes.part(m, '#ffffff', 0, y, (k + 0.5) * w - (l - 0.9) / 2, 0.26, 1.66, w - 0.12);
+            }
           }
           continue;
         }
@@ -541,9 +537,14 @@ export function campus(scene, data, lp, clearance) {
         for (let y = 1.97; y < h - 1; y += 3.6) {
           cube.part(m, '#f2dcbd', 0, y - 0.94, 0, 0.39, 0.17, l);
           for (let k = 1.7; k < l - 0.9; k += 3.65) {
-            cube.part(m, '#3b5564', 0, y, k - l / 2, 0.29, 1.76, 1.91);
-            cube.part(m, '#e4d4b8', 0, y, k - l / 2, 0.32, 1.8, 0.086);
-            cube.part(m, '#fff2db', 0, y + 1, k - l / 2, 0.78, 0.16, 2.46);
+            panes.part(m, '#ffffff', 0, y, k - l / 2, 0.29, 1.76, 1.91);
+            cube.part(m, '#d8cfbd', 0, y + 1, k - l / 2, 0.86, 0.12, 2.3);
+            // A split air conditioner under some windows.
+            if ((i * 7 + Math.round(k) + Math.round(y) + id) % 6 === 0) {
+              const s = outside(ring, x, z, u, v);
+              cube.part(m, '#e6e4dc', s * 0.33, y - 1.32, k - l / 2 + 0.3, 0.34, 0.56, 0.82);
+              cube.part(m, '#5c6163', s * 0.505, y - 1.32, k - l / 2 + 0.2, 0.02, 0.42, 0.42);
+            }
           }
         }
       }
@@ -565,7 +566,7 @@ export function campus(scene, data, lp, clearance) {
         '#356447',
       ][i % 9];
       const distance = Math.hypot(x - X, z - Z);
-      trunk.part(m, '#654b37', 0, h * 0.47, 0, r * 0.18, h * 0.94, r * 0.18);
+      trunk.part(m, '#6b5644', 0, h * 0.47, 0, r * 0.135, h * 0.94, r * 0.135);
       shade.part(m, '#16271c', 0, 0.051, 0, r * 1.83, r * 1.57, 1, -Math.PI / 2);
       if (distance < 80) {
         shade.part(m, '#151e16', 0, 0.052, 0, r * 0.68, r * 0.71, 1, -Math.PI / 2);
@@ -581,7 +582,7 @@ export function campus(scene, data, lp, clearance) {
             [0.86, 0.2, '#9e503a'],
             [1.15, 0.38, '#eee5d3'],
           ]) {
-            const width = r * (0.213 - 0.015 * y);
+            const width = r * (0.163 - 0.012 * y);
             trunk.part(m, paint, 0, y, 0, width, d, width);
           }
         }
@@ -634,7 +635,57 @@ export function campus(scene, data, lp, clearance) {
       p.finish();
     }
   }
+  // +1 or -1: the side of a wall that faces away from its own building.
+  function outside(ring, x, z, u, v) {
+    const l = Math.hypot(u - x, v - z);
+    return contains(ring, (x + u) / 2 + ((v - z) / l) * 0.4, (z + v) / 2 - ((u - x) / l) * 0.4) ? -1 : 1;
+  }
+  // Stair head, water tanks and parapet, as on most Lahore roofs.
+  const tops = new Map();
+  function rooftop(id, ring, h) {
+    if (h < 3 || id === 1425 || id === 1472 || id === 1333) return;
+    let spot = tops.get(id);
+    if (spot === undefined) {
+      let a = 0, b = 0, best = 0;
+      const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+      const l = Math.min(...xs), r = Math.max(...xs), n = Math.min(...zs), f = Math.max(...zs);
+      for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+        const x = l + ((r - l) * i) / 8, z = n + ((f - n) * j) / 8;
+        if (!contains(ring, x, z)) continue;
+        let gap = Infinity;
+        ring.forEach(([p, q], k) => {
+          const [u, v] = ring[(k + 1) % ring.length], len = (u - p) ** 2 + (v - q) ** 2 || 1;
+          const t = Math.max(0, Math.min(1, ((x - p) * (u - p) + (z - q) * (v - q)) / len));
+          gap = Math.min(gap, Math.hypot(x - p - t * (u - p), z - q - t * (v - q)));
+        });
+        if (gap > best) [a, b, best] = [x, z, gap];
+      }
+      const [p, q] = ring[0], [u, v] = ring[1];
+      spot = best > 2.4 ? [a, b, Math.atan2(u - p, v - q), best] : null;
+      tops.set(id, spot);
+    }
+    if (!spot || cube.count > 16600) return;
+    const m = at(spot[0], spot[1], spot[2]);
+    if (spot[3] > 4.2) {
+      cube.part(m, '#cfc6b3', 0, h + 1.25, 0, 3.1, 2.5, 3.9);
+      cube.part(m, '#b9b0a0', 0, h + 2.56, 0, 3.5, 0.16, 4.3);
+      cube.part(m, '#4b3a2e', 0, h + 1.02, 1.97, 0.95, 2, 0.05);
+    }
+    const o = spot[3] > 4.2 ? 3.2 : 0;
+    for (let j = 0; j < (spot[3] > 6 ? 3 : 1); j++) {
+      cube.part(m, '#9c948a', o, h + 0.25, j * 1.5 - 1, 1.2, 0.5, 1.2);
+      trunk.part(m, id % 3 ? '#2b5f93' : '#26282b', o, h + 1.1, j * 1.5 - 1, 1.25, 1.2, 1.25);
+    }
+  }
   const gate = { open: 1 };
+  // The covered length has two floors. Remember which one the visitor is on.
+  let under = false;
+  function follow(x, z) {
+    const t = tunnels.at(x, z, 5.2);
+    if (!t) under = false;
+    else if (!t.covered) under = true;
+  }
+  const level = (x, z, width) => over.at(x, z, width) ?? (under ? tunnels.at(x, z, width) : undefined);
   function blocked(x, z, cam = false) {
     const deck = over.at(x,z,1.85);
     if(deck && deck.floor>.12) return deck.side>1.29;
@@ -669,8 +720,15 @@ export function campus(scene, data, lp, clearance) {
         if (p > -16 && p < -10 && Math.abs(q + hall.court - 4.79) < 1.1) return true;
       }
     }
+    if (extras.solid.hit(x, z, 0.28, cam)) return true;
     const crossing = tunnels.at(x, z, 5.85);
-    if (crossing) return Math.abs(crossing.side) > 4.92;
+    if (crossing && (under || cam)) return under ? Math.abs(crossing.side) > 4.92 : false;
+    // At street level the railing keeps people out of the open ramps, except
+    // at the far end where the ramp meets the road.
+    if (crossing && !crossing.covered && crossing.floor < -0.55) return true;
+    if (crossing && !crossing.covered && Math.abs(crossing.side) > 4.92) return true;
+    if (crossing?.covered && Math.abs(crossing.side) < 2.75) return false;
+    if (libraryAt(x, z)) return libraryBlocked(x, z, cam);
     const gateZLocal=z-gateOffset;
     if (!cam && gateZLocal > -3.25 && gateZLocal < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
       const a = (gate.open * Math.PI) / 2;
@@ -722,6 +780,10 @@ export function campus(scene, data, lp, clearance) {
   }
   return {
     stream,
+    extras,
+    follow,
+    level,
+    surface: () => (under = false),
     buses,
     passage,
     promenades,

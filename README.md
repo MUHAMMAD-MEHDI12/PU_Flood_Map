@@ -48,6 +48,23 @@ return to the street. The interiors, including Administration, are illustrative
 and do not represent surveyed floor plans. Other buildings are exterior models.
 Sound starts off. The music button toggles the instrumental loop generated with OpenAI Sound.
 
+## Places added from the campus owner's list
+
+`src/mini/walk/campusExtras.js`, `library.js` and `sports.js` hold these. Open
+**Places** in the walk to jump to any of them.
+
+- Brick boundary wall around the mapped campus perimeter, with pillars where roads pass through.
+- Walls, tall trees and hedges on both canal roads, so the water is mostly hidden from the road.
+- A level crossing above each underpass. The tunnel and the street above it are separate levels.
+- PU Main Library: press **E** at the door to scan a card. Reading tables, stacks, readers and staff are inside.
+- Library parking, the tree-lined road behind the library, and bike parking by Faisal Auditorium.
+- Meezan Bank ATM, the CHEP clock tower (shows Lahore time) and the low Undergraduate Centre gate.
+- Cricket, hockey, football and rugby grounds beside Hostel Road, and two water tanks.
+
+Ground centres follow satellite views. The ATM, clock, gate and water tank positions come
+from the owner's description or photos and are approximate. Interiors, people, matches and
+the scoreboard are invented.
+
 ## Campus signs and roadside trees
 
 Most names on building fronts come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
