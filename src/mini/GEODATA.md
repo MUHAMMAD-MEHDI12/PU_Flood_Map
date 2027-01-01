@@ -8,6 +8,12 @@ The campus plan uses the same local east and north metre grid as the miniature. 
 * ROADS.gpkg declares EPSG 4326. Its 424 features split into 428 line parts. No polygon correction was applied to the roads. The plan draws these alignments, while the traffic simulation keeps the existing connected road graph. Additional paved areas use the footways, tracks and missing service segments, clipped to avoid existing roads, water and buildings.
 * Location checks used the supplied campus photographs, satellite screenshots and previous on-site corrections. No screenshot imagery or private conversation was embedded. Existing OpenStreetMap and Overture attribution continues to apply.
 
+## Building outlines
+
+`scripts/apply_footprints.py` reads poligon.gpkg again and writes `src/mini/footprints.json`. Labelled polygons are treated as buildings or places and unlabelled ones as paths or green areas, following the surveyor's note. Solid Overture shells over the teaching blocks are replaced by the digitised wings with open courtyards. Shells in car parks are removed, and every wall is kept clear of the carriageway. Outlines carrying hand-made fronts are kept. Courtyards in Chemistry, Chemical Engineering and Hailey College, the drive in front of the Main Library and the drive past Electrical Engineering follow the satellite view.
+
+The fronts of the School of Chemistry, Electrical Engineering and Hailey College follow photographs supplied by the owner. The College of Earth & Environmental Sciences is on its digitised footprint with an assumed front.
+
 ## Interpretation
 
 The polygon file has 927 records, of which 245 are named. Two have empty geometry (630 and 637). The 681 usable unnamed records have 690 parts. These are neutral ground in the plan. They provide no evidence of a building, a public walking route or access rights. The plan retains 242 named outlines. The long strip named Geography (168) is excluded in favour of the department footprint (650). The conflicting mosque polygon (240) is excluded at the previously identified Examination Centre. The Examination Branch and Examination Halls have separate entries.

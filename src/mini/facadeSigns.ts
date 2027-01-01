@@ -62,6 +62,7 @@ export function addFacadeSigns(scene: THREE.Scene, data: SceneData,
   for (const [osm, text, id, wall, t, width, east, north] of plaques) {
     // These entrances have their own architectural lettering.
     if ([1445, 1472, 498, 861, 868, 290, 1713].includes(id)) continue;
+    if (data.buildings[id]?.gone) continue;
     const ring = data.buildings[id]?.r, i = wall * 2;
     if (!ring || i >= ring.length) continue;
     const j = (i + 2) % ring.length;

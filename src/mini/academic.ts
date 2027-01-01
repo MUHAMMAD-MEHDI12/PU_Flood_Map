@@ -3,7 +3,7 @@
 export const departments = [
   {
     id: 1453,
-    wall: 22,
+    wall: 0,
     t: 0.765,
     name: 'History',
     course: 'History of South Asia',
@@ -11,7 +11,7 @@ export const departments = [
   },
   {
     id: 1453,
-    wall: 22,
+    wall: 0,
     t: 0.25,
     name: 'Political Science',
     course: 'Comparative Politics',

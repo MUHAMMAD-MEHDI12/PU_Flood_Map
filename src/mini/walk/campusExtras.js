@@ -8,6 +8,8 @@ import { student, motorbike, vehicle } from './models';
 import { masonry, crown, leafTexture } from './surfaces';
 import { prepareLibrary, fitLibrary } from './library';
 import { sportsGrounds } from './sports';
+import { facades } from './facades';
+import { ironFences } from '../footprints';
 
 const dist = (x, y, a, b, c, d) => {
   const p = c - a, q = d - b, t = Math.max(0, Math.min(1, ((x - a) * p + (y - b) * q) / (p * p + q * q || 1)));
@@ -23,7 +25,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   const segs = [];
   data.roads.forEach((e, id) => {
     if (e.t) return;
-    for (let i = 0; i + 3 < e.p.length; i += 2) segs.push({ id, c: e.c, w: HALF[e.c], a: e.p[i], b: e.p[i + 1], u: e.p[i + 2], v: e.p[i + 3] });
+    for (let i = 0; i + 3 < e.p.length; i += 2) segs.push({ id, c: e.c, w: e.w ?? HALF[e.c], a: e.p[i], b: e.p[i + 1], u: e.p[i + 2], v: e.p[i + 3] });
   });
   const cells = new Map();
   for (const s of segs) {
@@ -40,7 +42,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   const roadGap = (x, y, skip) => around(x, y).reduce((m, s) => (skip?.(s) ? m : Math.min(m, dist(x, y, s.a, s.b, s.u, s.v) - s.w)), Infinity);
   const ring = (r) => Array.from({ length: r.length / 2 }, (_, i) => [r[2 * i], r[2 * i + 1]]);
   const water = data.water.map(ring);
-  const shells = data.buildings.map((b) => {
+  const shells = data.buildings.filter((b) => !b.gone).map((b) => {
     const r = ring(b.r), xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
     return { r, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
   });
@@ -65,6 +67,14 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       add('#e2dccd', 0, 2.55, l / 2, 0.54, 0.12, 0.54);
       add('#36424a', 0, 2.16, 0, 0.05, 0.05, l); add('#36424a', 0, 2.44, 0, 0.05, 0.05, l);
       for (let k = -l / 2 + 0.3; k < l / 2 - 0.2; k += 0.52) add('#36424a', 0, 2.3, k, 0.035, 0.66, 0.035);
+    } else if (style === 'iron') {
+      // Black iron railings with spear heads on a low concrete kerb.
+      const black = '#17191c';
+      add('#b9b2a4', 0, 0.17, 0, 0.3, 0.34, l + 0.02);
+      add(black, 0, 1.12, l / 2, 0.11, 2.1, 0.11); add('#c9a13f', 0, 2.24, l / 2, 0.15, 0.14, 0.15);
+      for (const y of [0.5, 1.72]) add(black, 0, y, 0, 0.05, 0.06, l);
+      const bars = low ? 9 : 16;
+      for (let k = 0; k < bars; k++) { const q = -l / 2 + ((k + 0.5) * l) / bars; add(black, 0, 1.15, q, 0.032, 1.66, 0.032); if (!low) add(black, 0, 2.02, q, 0.055, 0.12, 0.055); }
     } else {
       // Plastered walls with a brick base beside the canal roads.
       add('#a4583f', 0, 0.4, 0, 0.26, 0.8, l + 0.02);
@@ -82,7 +92,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     let last = null, open = [];
     for (const p of points) {
       const ok = p && valid(p);
-      if (ok && last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 9) panel(last, p, style);
+      if (ok && last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 9) panel(last, p, typeof style === 'function' ? style(p) : style);
       else if (ok && !last) open.push(p);
       if (!ok && last) open.push(last);
       last = ok ? p : null;
@@ -118,6 +128,18 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     });
     gatePosts.push(...ends);
   }
+  // 1b. Iron fence round the IBA ground and the lawn in front of the institute.
+  const ibaSide = (x, y) => (x - 4342) * 0.765 - (y + 2223) * 0.644 < 0;
+  for (const outline of ironFences) {
+    const r = ring(outline), points = [];
+    r.forEach(([a, b], i) => {
+      const [c, d] = r[(i + 1) % r.length], l = Math.hypot(c - a, d - b), n = Math.max(1, Math.round(l / 3.3));
+      for (let k = 0; k < n; k++) points.push([a + ((c - a) * k) / n, b + ((d - b) * k) / n]);
+    });
+    points.push(points[0]);
+    // A gateway every 90 m or so keeps the grounds open to walkers.
+    runWall(points.map((p, i) => (i % 27 === 12 ? null : p)), 'iron', ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 1));
+  }
   // 2. Both canal roads: walls toward the university and the hostels, with
   // close planting that screens the water from either side.
   const inner = water[0];
@@ -138,7 +160,8 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     const at = (d, off) => [s.a + dx * d - dy * off * out, s.b + dy * d + dx * off * out];
     const points = [];
     for (let d = 0, n = Math.max(1, Math.round(l / 3.4)); d <= n; d++) points.push(at((l * d) / n, s.w + 6.2));
-    runWall(points, 'canal', ([x, y]) => {
+    // The university side of the canal road is railed along the IBA ground.
+    runWall(points, ([x, y]) => (x > 4040 && x < 4345 && ibaSide(x, y) ? 'iron' : 'canal'), ([x, y]) => {
       const [a, b] = local(x, y);
       return roadGap(x, y, (o) => isCanal.has(o)) > 3.2 && roadGap(x, y) > 2 && !inBuilding(x, y, 2) && !blockedByPassage(a, b);
     });
@@ -324,6 +347,21 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     crowd.push({ f, u: 6.4, v: 11.8, turn: Math.PI, id: 41, mode: 'guard' }, { f, u: 4.6, v: -4.6, turn: 1, id: 11, mode: 'stand' });
     keepOut.push([f, 17, 15]); sites.push(s.done());
   }
+  // ---- 7b. HBL car park opposite Political Science: open ground with bays.
+  {
+    const f = frame(local, 4911.5, -1076.5, -0.785, 0.62), s = site(scene, f, 170, { box: 1100, rod: 900, soft: 260, ball: 90, shade: 60 });
+    s.at(0, 0);
+    s.box('#7f7e7a', 0, 0.022, 0, 62, 0.05, 15.5);
+    const colors = ['#e6e6e2', '#2a2f35', '#b9bcbc', '#7f2727', '#dcd6c6', '#33506f', '#8d9296'];
+    for (let k = 0; k <= 15; k++) s.box('#f1eee2', -19.5 + k * 2.9, 0.056, 4.9, 0.09, 0.012, 5);
+    for (let k = 0; k < 15; k++) { if (k === 4 || k === 9 || k === 13) continue; const u = -18 + k * 2.9; s.at(u, 4.9, k % 3 ? 0 : Math.PI, 0.03); vehicle(s, 'car', colors[(k * 3) % 7], false); solid.add(f, u, 4.9, 1.9, 4.3); }
+    bikes(s, 10, -5.4, 30, 0, 3);
+    s.at(0, 0);
+    for (const k of [-22.4, -19.2]) s.rod('#525b60', k, 1.5, -6.9, 0.09, 3, 0.09);
+    s.sign('HBL PARKING', -20.8, 2.7, -6.96, 3.5, 0.8, Math.PI, { bg: '#124a78' }); s.sign('HBL PARKING', -20.8, 2.7, -6.84, 3.5, 0.8, 0, { bg: '#124a78' });
+    crowd.push({ f, u: -7.6, v: 0.6, turn: 0.5, id: 23, mode: 'stand' }, { f, u: -6.8, v: 1.2, turn: 2.2, id: 29, mode: 'stand' }, { f, u: -17.5, v: -3.5, turn: 0, id: 39, mode: 'guard' });
+    keepOut.push([f, 31, 8]); sites.push(s.done());
+  }
   // ---- 8. Tall trees on both sides of the road behind the library.
   {
     const line = [[4788.8, -1592.3], [4805.4, -1572.5], [4871.6, -1492]];
@@ -376,6 +414,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     }
     sites.push(s.done());
   }
+  const fronts = facades(scene, local, { solid, trees, keepOut, sites, crowd });
   return {
     solid, grounds, library: fitLibrary(scene),
     trees: [...trees, ...grounds.trees],
@@ -397,7 +436,16 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
         p.place(a, b, c.f.angle + c.turn, 0.06);
         student(p, c.id, t * 0.9 + c.id, 0, c.mode);
       }
+      fronts.draw(p, t, x, z);
       grounds.draw(p, t, x, z);
+    },
+    // People who stand or sit together can be heard talking.
+    voices(x, z, heard) {
+      crowd.forEach((c, i) => {
+        if (c.mode === 'guard') return;
+        const [u, v] = c.f.point(c.u, c.v);
+        if (Math.hypot(u - x, v - z) < 16) heard.push({ key: -1 - i, id: c.id, u, v });
+      });
     },
   };
 }

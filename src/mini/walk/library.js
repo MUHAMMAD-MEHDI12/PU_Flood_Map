@@ -217,8 +217,10 @@ export function fitLibrary(scene) {
         g.position.set(a, 1.62, b); g.rotation.y = library.angle;
       }
       const indoors = !!libraryAt(x, z);
-      if (!indoors && Math.hypot(library.x - x, library.z - z) > 26) return;
-      for (const [u, v, turn, i, mode] of readers) {
+      if (!indoors && Math.hypot(library.x - x, library.z - z) > 20) return;
+      // Through the glass a third of the seats is enough.
+      for (const [n, [u, v, turn, i, mode]] of readers.entries()) {
+        if (!indoors && n % 3) continue;
         p.place(...library.point(u, v), library.angle + turn, 0.075);
         student(p, i, t * (mode === 'type' ? 6 : 1.5) + i, 0, mode);
       }

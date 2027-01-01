@@ -46,7 +46,7 @@ to the same spot. Select **Places** or the circular minimap to jump to a locatio
 through the doors or use the room shortcuts, then select **Outside** to
 return to the street. The interiors, including Administration, are illustrative
 and do not represent surveyed floor plans. Other buildings are exterior models.
-Sound starts off. The music button toggles the instrumental loop generated with OpenAI Sound.
+Campus sounds start with the walk. The music button toggles the instrumental loop generated with OpenAI Sound.
 
 ## Places added from the campus owner's list
 
@@ -64,6 +64,12 @@ Sound starts off. The music button toggles the instrumental loop generated with 
 Ground centres follow satellite views. The ATM, clock, gate and water tank positions come
 from the owner's description or photos and are approximate. Interiors, people, matches and
 the scoreboard are invented.
+
+## Sound
+
+Footsteps, the bicycle and birdsong are generated in the browser. Passers-by speak
+short invented Urdu lines made with the Piper `ur_PK-fasih-medium` voice (MIT licence),
+pitched for different speakers. The speaker button mutes them.
 
 ## Campus signs and roadside trees
 

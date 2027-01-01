@@ -760,3 +760,13 @@
     bottom: 215px;
   }
 }
+
+/* Keep every toolbar button clear of Places on narrow phones. */
+@media (max-width: 620px) {
+  .walk-actions button {
+    font-size: 0;
+    width: 37px;
+    padding: 0;
+    gap: 0;
+  }
+}

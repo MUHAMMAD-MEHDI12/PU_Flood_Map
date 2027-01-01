@@ -4,7 +4,7 @@ import { Pieces } from '../students';
 import { person } from './person';
 
 // A single instanced draw per primitive, including articulated crowds.
-export function painter(scene, dynamic = false, capacities = null) {
+export function painter(scene, dynamic = false, capacities = null, low = false) {
   const packs = {},
     base = new T.Object3D();
   const add = (name, geometry, n, shadow = true) => {
@@ -39,9 +39,9 @@ export function painter(scene, dynamic = false, capacities = null) {
   const people = {};
   if (dynamic) {
     const lathe = (points) => new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), 14);
-    people.orb = add('orb', new T.SphereGeometry(0.5, 12, 9), 4200);
+    people.orb = add('orb', new T.SphereGeometry(0.5, low ? 8 : 12, low ? 6 : 9), 4200);
     people.dome = add('dome', new T.SphereGeometry(0.5, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.56), 420);
-    people.limb = add('limb', new T.CapsuleGeometry(0.5, 2, 3, 9).scale(1, 1 / 3, 1), 4200);
+    people.limb = add('limb', new T.CapsuleGeometry(0.5, 2, low ? 2 : 3, low ? 6 : 9).scale(1, 1 / 3, 1), 4200);
     people.torso = add('torso', lathe([[0, -0.5], [0.37, -0.5], [0.385, -0.34], [0.375, -0.1], [0.44, 0.12], [0.49, 0.28], [0.46, 0.4], [0.3, 0.465], [0.13, 0.5], [0, 0.5]]), 420);
     people.skirt = add('skirt', lathe([[0, 0.5], [0.36, 0.5], [0.4, 0.2], [0.44, -0.15], [0.5, -0.5], [0.46, -0.5]]), 320);
     packs.skirt.material.side = T.DoubleSide;

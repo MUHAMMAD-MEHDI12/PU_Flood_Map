@@ -7,8 +7,8 @@ import { TrafficSim } from '../traffic';
 import { corridors, inside } from './places';
 
 export function life(scene, data, world, low) {
-  const p = painter(scene, true);
-  const traffic = new TrafficSim(data.roads, low ? 115 : 210);
+  const p = painter(scene, true, null, low);
+  const traffic = new TrafficSim(data.roads.filter((e) => !e.quiet), low ? 115 : 210);
   traffic.spawn(traffic.target(), true);
   const walk = pedestrians(world, low);
   const shelterGroups = [-49.05+gateOffset, -89.1+gateOffset].flatMap((target) =>
@@ -156,11 +156,14 @@ export function life(scene, data, world, low) {
       p.place(u, v, s > 0 ? 0 : Math.PI, 0.052, Math.max(0.001, size * 0.96));
       cycle(p, t * 3.5);
     }
-    walk(x, z, t, (u, v, angle, height, size, id, stride, covered) => {
-      if (p.packs.torso.count > 130 || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
+    world.heard.length = 0;
+    walk(x, z, t, (u, v, angle, height, size, id, stride, covered, key) => {
+      if (p.packs.torso.count > (low ? 76 : 130) || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
       p.place(u, v, angle, height, size);
       student(p, id, stride, 1, 'walk', rain && !covered);
+      world.heard.push({ key, id, u, v, stride });
     });
+    world.extras.voices(x, z, world.heard);
     acc += dt * (rain ? 0.72 : 1);
     while (acc >= 0.04) {
       traffic.step(0.04);

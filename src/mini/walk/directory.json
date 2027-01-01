@@ -274,5 +274,11 @@
 {"name":"PU Football Ground","group":"Sports","point":[5432.1,-1793.8],"view":[5386.3,-1785.4],"featured":true},
 {"name":"PU Rugby Ground","group":"Sports","point":[5484.8,-1646.4],"view":[5437.0,-1664.5],"featured":true},
 {"name":"Old Cricket Oval","group":"Sports","point":[5686.4,-1385.1],"view":[5647.3,-1417.8],"featured":true},
-{"name":"Water Tanks · Sports Ground","group":"Sports","point":[5255.8,-1705.2],"view":[5283.6,-1641.6],"featured":true}
+{"name":"Water Tanks · Sports Ground","group":"Sports","point":[5255.8,-1705.2],"view":[5283.6,-1641.6],"featured":true},
+{"name":"School of Chemistry","group":"Departments","point":[4788.6,-1235.9],"view":[4756,-1213],"featured":true},
+{"name":"Electrical & Computer Engineering · Entrance","group":"Departments","point":[4699.3,-1408.9],"view":[4685,-1398],"featured":true},
+{"name":"Hailey College · Anis Block","group":"Departments","point":[4561.9,-1781.6],"view":[4577.5,-1794.5],"featured":true},
+{"name":"College of Earth & Environmental Sciences (CEES)","group":"Departments","point":[3797.4,-1786.9],"view":[3820,-1804],"featured":true},
+{"name":"Library Lawn","group":"Facilities","point":[4738.5,-1486],"view":[4747,-1470.5],"featured":true},
+{"name":"IBA Ground","group":"Sports","point":[4040,-2190],"view":[4075,-2215],"featured":true}
 ]

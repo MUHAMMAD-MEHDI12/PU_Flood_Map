@@ -1,7 +1,9 @@
 /* Traffic engine (shared design with the Lahore portal's traffic layer):
  * left-hand traffic, one-way roads, Intelligent Driver Model, junction turn-taking.
  * Illustrative only: not real or live traffic. */
-export interface RoadEdge { a: string; b: string; c: number; o: number; l: number; n: number; t: number; p: number[] }
+export interface RoadEdge {
+  /** Half width override in metres, and whether traffic stays off it. */
+  w?: number; quiet?: boolean; a: string; b: string; c: number; o: number; l: number; n: number; t: number; p: number[] }
 export const SPEED = [80, 60, 50, 42, 35, 25, 15].map((k) => k / 3.6); // m/s
 export const SPACING = [30, 32, 36, 45, 70, 130, 240]; // m of lane per vehicle
 const WEIGHT = [7, 6, 5, 4, 3, 1.2, 0.5]; // preference for the bigger road at junctions

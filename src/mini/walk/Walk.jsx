@@ -2,6 +2,7 @@ import { asset } from '../asset';
 import { useState, useEffect, useRef } from 'react';
 
 import { run } from './run';
+import { campusSound } from './sound';
 import {CampusPlan, mapExtent} from './CampusPlan';
 import directory from './directory.json';
 import { views } from '../landmarks';
@@ -12,6 +13,8 @@ const icons = {
   minus: 'M5 12h14',
   fit: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',
   centre: 'M12 2v4m0 12v4M2 12h4m12 0h4M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0M11 12h2',
+  sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  mute: 'M4 9v6h4l5 4V5L8 9zM16 9l6 6m0-6l-6 6',
   music: 'M9 18V6l12-3v12M9 18a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
   rain: 'M6 15a4.5 4.5 0 0 1 .2-9 6 6 0 0 1 11.4 1A4 4 0 1 1 18 15M9 13l-2 5m6-3-2 6m6-8-2 5',
   eye: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -49,9 +52,11 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     map = useRef(),
     marker = useRef(),
     api = useRef(),
-    joy = useRef();
+    joy = useRef(),
+    campus = useRef();
   const [state, set] = useState({ area: 'Gate 1' }),
     [music, sound] = useState(!audio.paused),
+    [voices, setVoices] = useState(true),
     [error, fail] = useState(false),
     [point, show] = useState(null),
     [outside, warn] = useState(false);
@@ -80,6 +85,11 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     },3);
     shown.sort((a,b)=>rank(a)-rank(b));
   }
+  const heard = useRef(true);
+  useEffect(() => {
+    heard.current = voices && !state.paused;
+    campus.current?.set(heard.current);
+  }, [voices, state.paused]);
   const { ride, rain, paused, room, area, view } = state;
   function toggle() {
     if (!audio.paused) audio.pause();
@@ -89,9 +99,14 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     }
   }
   useEffect(() => {
+    campus.current = campusSound();
+    campus.current?.set(true);
+    if (import.meta.env.DEV) window.__sound = campus.current;
+    const hide = () => campus.current?.set(!document.hidden && heard.current);
+    document.addEventListener('visibilitychange', hide);
     let id = requestAnimationFrame(() => {
       try {
-        api.current = run(mini, canvas.current, map.current, marker.current, set, leave, startCycling);
+        api.current = run(mini, canvas.current, map.current, marker.current, set, leave, startCycling, campus.current);
         if (import.meta.env.DEV) window.__walk = api.current;
       } catch (e) {
         console.error(e);
@@ -104,6 +119,8 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     return () => {
       cancelAnimationFrame(id);
       api.current?.dispose();
+      campus.current?.dispose();
+      document.removeEventListener('visibilitychange', hide);
       audio.removeEventListener('play', update);
       audio.removeEventListener('pause', update);
     };
@@ -211,6 +228,9 @@ export default function Walk({ mini, leave, audio, startCycling }) {
         </button>
         <button aria-pressed={rain} onClick={() => act('KeyR')} title="Toggle rain (R)">
           <Icon name="rain" /> Rain
+        </button>
+        <button aria-pressed={voices} onClick={() => setVoices(!voices)} aria-label="Campus sounds" title={voices ? 'Mute steps and voices' : 'Play steps and voices'}>
+          <Icon name={voices ? 'sound' : 'mute'} />
         </button>
         <button aria-pressed={music} onClick={toggle} aria-label="Music" title="Calm music">
           <Icon name="music" />

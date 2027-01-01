@@ -9,6 +9,7 @@ import { crossings } from './underpass';
 import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
 import { campusExtras } from './campusExtras';
+import { covered } from './facades';
 import { libraryAt, libraryBlocked } from './library';
 import { masonry, worldTexture, windowTexture, crown, leafTexture } from './surfaces';
 import { HALF } from '../engine';
@@ -79,7 +80,7 @@ export function campus(scene, data, lp, clearance) {
     scene.add(m);
   }
   const buildings = data.buildings
-    .map(({ r, h, c }, id) => {
+    .map(({ r, h, c, gone }, id) => {
       const ring = project(r),
         x = ring.map((a) => a[0]),
         z = ring.map((a) => a[1]);
@@ -88,11 +89,13 @@ export function campus(scene, data, lp, clearance) {
         id,
         h,
         c,
+        gone,
+        fronts: r.length && Array.from({ length: r.length / 2 }, (_, i) => covered([r[i * 2], r[i * 2 + 1]], [r[(i * 2 + 2) % r.length], r[(i * 2 + 3) % r.length]])),
         room: rooms.find((r) => r.ids.includes(id)),
         bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
       };
     })
-    .filter(({ id }) => id !== 1341 && id !== 1340 && id !== 989 && id !== 1542);
+    .filter(({ id, gone }) => !gone && id !== 1341 && id !== 1340 && id !== 989 && id !== 1542);
   // The shared science passage runs beneath the end of the adjoining
   // wing. Keep its upper floors and roof on the original map polygon.
   const passageWidth = 5.15;
@@ -141,7 +144,7 @@ export function campus(scene, data, lp, clearance) {
         dx: (u - x) / l,
         dz: (v - z) / l,
         l,
-        w: Math.abs(x) < 0.2 && Math.abs(u) < 0.3 && z >= -113.3 && z < 13 && v < 19 ? 4.75 : HALF[e.c],
+        w: Math.abs(x) < 0.2 && Math.abs(u) < 0.3 && z >= -113.3 && z < 13 && v < 19 ? 4.75 : (e.w ?? HALF[e.c]),
         one: e.o,
         a: Math.atan2(u - x, v - z),
       });
@@ -328,7 +331,7 @@ export function campus(scene, data, lp, clearance) {
     paths = [],
     grove = [];
   const distant = horizon(scene, buildings, roads, trees);
-  const radius = lp ? 165 : 230;
+  const radius = lp ? 135 : 230;
   function stream(X, Z) {
     if (Math.hypot(X - lastX, Z - lastZ) < 43) return;
     for (const group of details) {
@@ -407,7 +410,7 @@ export function campus(scene, data, lp, clearance) {
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
-    for (const { ring, h, c, room, id } of blocks) {
+    for (const { ring, h, c, room, id, fronts } of blocks) {
       const hall = corridors.find((p) => p.id === id);
       if (id === 1425) continue;
       const roof = new T.Mesh(polygon(ring), roofMat);
@@ -518,6 +521,11 @@ export function campus(scene, data, lp, clearance) {
           continue;
         }
 
+        if (fronts[i]) {
+          // A modelled front stands against this wall.
+          bricks.part(m, '#a5513c', 0, h / 2, 0, 0.225, h, l + 0.05);
+          continue;
+        }
         const wall = c === 0 || c === 3 ? cube : bricks;
         wall.part(
           m,
@@ -784,6 +792,7 @@ export function campus(scene, data, lp, clearance) {
     follow,
     level,
     surface: () => (under = false),
+    heard: [],
     buses,
     passage,
     promenades,

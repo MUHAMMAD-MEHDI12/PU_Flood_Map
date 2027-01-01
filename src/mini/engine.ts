@@ -2,6 +2,7 @@ import { inscription } from './inscription';
 import { medianTrees } from './academic';
 import { additionalBuildings, allowTree, footprint, gateOffset, clearOfBridge, groundOverlay, footbridges } from './survey';
 import { architecture, openView, styleBuilding } from './landmarks';
+import { courtyardTrees, fitBuilding, fitRoads, fittedBuildings } from './footprints';
 import { addFacadeSigns, clearOfSigns } from './facadeSigns';
 import { RoadClearance } from './roadClearance';
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ import { Students, Pieces } from './students';
 export interface SceneData {
   grid: { nx: number; ny: number; dx: number; texture_scale: number; zmin: number; zrange_cm: number };
   pu: number[];
-  buildings: { r: number[]; h: number; c: number }[];
+  buildings: { r: number[]; h: number; c: number; gone?: boolean }[];
   trees: number[][];
   roads: RoadEdge[];
   birds: [number, number][];
@@ -75,10 +76,12 @@ export class Mini {
   private el: HTMLElement;
   constructor(el: HTMLElement, data: SceneData, heightImg: HTMLImageElement, groundTex: THREE.Texture, lowPower: boolean) {
     this.el = el;
+    data = { ...data, roads: fitRoads(data.roads) };
     this.clearance = new RoadClearance(data.roads, HALF);
     const trees = data.trees.filter(([x, y, r]) => allowTree(x,y) && clearOfBridge(x,y,r) && this.clearance.clear(x, y) && clearOfSigns(x, y, r) && openView(x, y, r));
+    courtyardTrees.forEach(([x, y, r]) => trees.push([x, y, r] as (typeof trees)[number]));
     medianTrees.forEach(([x, y], i) => trees.push([x, y, 4.2 + (i % 3) * .32, 6, 15.7 + (i % 4), i % 3]));
-    this.data = { ...data, pu: footprint, buildings: data.buildings.map(styleBuilding).concat(additionalBuildings), trees };
+    this.data = { ...data, pu: footprint, buildings: data.buildings.map(fitBuilding).map(styleBuilding).concat(additionalBuildings, fittedBuildings), trees };
     this.options.lowPower = lowPower;
     const { nx, ny, dx } = data.grid;
     this.cx = (nx * dx) / 2;
@@ -374,7 +377,7 @@ export class Mini {
     const rp: number[] = [], rc: number[] = [];
     const col = new THREE.Color();
     for (const [id, b] of this.data.buildings.entries()) {
-      if (id === 1341 || id === 1340 || id === 989 || id === 1542) continue; // overlapping duplicate shells
+      if (b.gone || id === 1341 || id === 1340 || id === 989 || id === 1542) continue; // overlapping duplicate shells
       const r = b.r;
       const n = r.length / 2;
       let base = Infinity;
@@ -607,7 +610,7 @@ export class Mini {
     }
     // big buildings: flood lights at the corners of the footprint's box
     for (const [id, b] of this.data.buildings.entries()) {
-      if (id === 1341 || id === 1340 || id === 989 || id === 1542) continue; // overlapping duplicate shells
+      if (b.gone || id === 1341 || id === 1340 || id === 989 || id === 1542) continue; // overlapping duplicate shells
       const r = b.r;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
@@ -694,7 +697,7 @@ export class Mini {
     this.tyres.frustumCulled = false;
     this.tyres.count = 0;
     this.scene.add(this.tyres);
-    this.traffic = new TrafficSim(this.data.roads, this.options.lowPower ? 90 : 200);
+    this.traffic = new TrafficSim(this.data.roads.filter((e) => !e.quiet), this.options.lowPower ? 90 : 200);
     this.traffic.spawn(this.traffic.target(), true);
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);

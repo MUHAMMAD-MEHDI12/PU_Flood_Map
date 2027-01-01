@@ -1120,7 +1120,7 @@ export function architecture(
   // The portal centres are estimates from the guide map and campus photos.
   for (const history of [true, false]) {
     const { wall, box, label, shrub, post, path, walkers, finish } = shop(1453);
-    const length = wall(22, departments[history ? 0 : 1].t);
+    const length = wall(0, departments[history ? 0 : 1].t);
     const start = history ? -0.235 * length : -0.25 * length;
     const end = history ? 0.265 * length : 0.25 * length;
     const tint = history ? '#deded8' : '#dadbd2',

@@ -154,6 +154,7 @@ export function pedestrians(world, low) {
           id,
           (travel * Math.PI) / (0.64 * size) + id,
           cover || level?.covered,
+          seed * 64 + i + Math.round(path.lap * 1000) * 1e5,
         );
       }
     }

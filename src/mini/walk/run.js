@@ -12,7 +12,7 @@ import { walkCamera, wrap } from './camera';
 import { route } from './navigation';
 
 const clamp = T.MathUtils.clamp;
-export function run(mini, canvas, map, marker, sync, leave, startCycling) {
+export function run(mini, canvas, map, marker, sync, leave, startCycling, sound) {
   const low = mini.options.lowPower,
     scene = new T.Scene(),
     cam = new T.PerspectiveCamera(59, 1, 0.18, Math.hypot(2 * mini.cx, 2 * mini.cz) + 100);
@@ -72,7 +72,8 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   let n = 0,
     elapsed = 0,
     steeringForward = false;
-  let lastScan = '';
+  let lastScan = '',
+    soft = false;
   let framing = null,
     selected = null;
   const mapped = directory.map((item) => ({
@@ -537,10 +538,13 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   function tick(stamp) {
     raf = requestAnimationFrame(tick);
     const delta = Math.max(0, (stamp - last) / 1000),
-      dt = Math.min(0.09, delta);
+      dt = Math.min(0.2, delta); // Slow phones still cover the right distance.
     last = stamp;
     if (document.hidden || overview) return;
-    if (paused && frame > 0) return;
+    if (paused && frame > 0) {
+      sound?.hush();
+      return;
+    }
     frame++;
     time += dt;
     if (delta < 0.32) {
@@ -569,15 +573,17 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const basis = inputYaw ?? yaw;
     let u = moving ? Math.cos(basis) * r - Math.sin(basis) * f : 0,
       v = moving ? -Math.sin(basis) * r - Math.cos(basis) * f : 0;
-    const fast = down('ShiftLeft', 'ShiftRight');
-    let speed = cycling ? (fast ? 9.4 : 5.8) : ride ? (fast ? 13 : 7.2) : fast ? 4.65 : 1.85;
+    // A joystick pushed right out counts as Shift, so touch screens get full speed.
+    const push = Math.hypot(...stick), fast = down('ShiftLeft', 'ShiftRight') || push > 0.86;
+    let speed = cycling ? (fast ? 12.5 : 7.6) : ride ? (fast ? 14.5 : 8.2) : fast ? 4.65 : 1.85;
     if (cycling && moving) {
       const steer = clamp(r, -1, 1);
       const turn = steer * dt * (2.45 - Math.min(1.2, Math.hypot(vx, vz) * 0.145));
       face -= turn;
       heading = face;
       follow = true;
-      const thrust = clamp(f, -0.34, 1);
+      // Steering with the stick should not rob the bicycle of its speed.
+      const thrust = push && f > -0.25 ? Math.min(1, push) * (1 - 0.3 * Math.abs(steer)) : clamp(f, -0.34, 1);
       u = -Math.sin(face) * thrust;
       v = -Math.cos(face) * thrust;
     }
@@ -724,6 +730,11 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       bank,
     );
     sky(x, z, time, dt, rain, world, cam);
+    if (sound) {
+      if (frame % 12 === 1) soft = !indoor && !world.level(x, z) && !world.paths.some((p) => { const t = clamp((x - p.x) * p.dx + (z - p.z) * p.dz, 0, p.l); return Math.hypot(x - p.x - t * p.dx, z - p.z - t * p.dz) < p.w + 2.2; });
+      const hit = world.extras.grounds.sound;
+      sound.update({ x, z, yaw, dt, speed: actualSpeed, ride, pedalling: moving || path.length > 0, soft, indoor, crowd: world.heard, ball: hit.k === undefined ? null : { ...hit, d: Math.hypot(hit.u - x, hit.v - z) } });
+    }
     gl.shadowMap.needsUpdate = frame % 3 === 1 || vel > 4;
     gl.render(scene, cam);
     if (!canvas.dataset.ready) canvas.dataset.ready = 'true';

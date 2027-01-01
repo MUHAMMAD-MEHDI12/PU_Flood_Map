@@ -138,6 +138,7 @@ export function sportsGrounds(scene, local, low, solid) {
   }
   function ballAt(p, q, pos, y, size, paint = '#a3232a', oval = 1) { p.place(...point(q.u + pos[0], q.v + pos[1]), g.angle); p.orb(paint, 0, Math.max(size / 2 + 0.05, y), 0, size, size, size * oval); }
   // A limited-overs game: run-up, delivery, stroke, chase, throw and reset.
+  const sound = {};
   function cricket(p, q, t, seed, full) {
     const span = 11.5, k = Math.floor(t / span) + seed * 31, s = t % span, W = 8.95, S = -9;
     const aim = hash(k) * Math.PI * 2, far = 20 + 31 * hash(k + 5), land = [Math.sin(aim) * far, W + Math.cos(aim) * far * 0.8 - 8];
@@ -167,6 +168,7 @@ export function sportsGrounds(scene, local, low, solid) {
       }
       put(p, q, pos, turn, 30 + i + seed * 9, mode, phase, kits.blue, 1);
     });
+    if (full && s > hit && sound.k !== k) { const [u, v] = point(q.u, q.v + W); Object.assign(sound, { k, u, v }); }
     // Ball
     const hand = [-0.95, S + 0.4], bounce = [-0.25, W - 4.2], bat = [-0.1, W - 0.5];
     if (s > release && s < hit) { const w = (s - release) / (hit - release), b = 0.72; w < b ? ballAt(p, q, mix(hand, bounce, w / b), 2.25 * (1 - w / b) + 0.05, 0.1) : ballAt(p, q, mix(bounce, bat, (w - b) / (1 - b)), 0.62 * ((w - b) / (1 - b)), 0.1); }
@@ -190,7 +192,7 @@ export function sportsGrounds(scene, local, low, solid) {
   const bench = [[-21, 4], [-20, 9], [-19, 15], [-14.6, 22], [-13.4, 27], [-8.4, 31], [-7.3, 38]];
   const box = [[H, 34, 54], [R, 58, 40], [F, 38, 58]], rings = [C, N, O];
   return {
-    trees, frame: g, point,
+    trees, frame: g, point, sound,
     keep(x, z) {
       const [u, v] = g.uv(x, z);
       if (box.some(([q, w, d]) => Math.abs(u - q.u) < w && Math.abs(v - q.v) < d) || rings.some((q) => Math.hypot(u - q.u, v - q.v) < q.r + 5)) return false;
