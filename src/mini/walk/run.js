@@ -5,6 +5,7 @@ import { views } from '../landmarks';
 import * as T from 'three';
 import { campus, bearing, local, grid, contains } from './ground';
 import { inside, roomAt, stops } from './places';
+import { labAt } from './lab';
 import { door, scanCard, library } from './library';
 import { life } from './life';
 import { weather } from './weather';
@@ -693,7 +694,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     const height = view === 1 ? (cycling ? 1.69 : ride ? 1.89 : 1.62) : indoor ? 1.32 : 1.46 + rise;
     cam.position.set(
       x + range * dx,
-      clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) ? 3.48 : 3.66) : 52),
+      clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) || labAt(x, z) ? 3.34 : 3.66) : 52),
       z + range * dz,
     );
     if(pathLevel?.bridge && !camera.high) cam.position.y += pathLevel.floor + (view===0 ? .38 : 0);

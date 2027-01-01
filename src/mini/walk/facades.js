@@ -10,6 +10,8 @@ export const FRONTS = {
   electrical: [4699.3, -1408.9, -0.777, 0.629, 24],
   hailey: [4561.9, -1781.6, 0.769, -0.64, 47],
   cees: [3797.4, -1786.9, 0.79, -0.613, 40],
+  media: [4310.5, -2076.8, -0.68, -0.734, 24.6],
+  bic: [4116.2, -2208.9, 0.69, -0.72, 54],
 };
 // Walls that a modelled front covers, so no ordinary windows show through.
 export function covered(a, b) {
@@ -224,6 +226,29 @@ export function facades(scene, local, { solid, trees, keepOut, sites, crowd }) {
     crowd.push({ f, u: 1.7, v: 7.5, turn: 2.9, id: 20, mode: 'stand' }, { f, u: 0.8, v: 8.1, turn: -0.4, id: 6, mode: 'stand' });
     keepOut.push([f, 8, 26]);
     sites.push(s.done());
+  }
+  // ---- Department of Digital Media: a white block behind a wide porch of
+  // terracotta slats on two grey columns.
+  {
+    const [s, f, W] = open('media', { box: 1300, rod: 120, ball: 260, disc: 6 });
+    const white = '#eceae3', grey = '#8f9294', slat = '#b9523a', H = 10.8, V = 4.4;
+    s.box(white, 0, H / 2, 0.15, W, H, 0.3); s.box('#d5d2c8', 0, H + 0.15, 0.2, W + 0.3, 0.3, 0.7);
+    for (const k of [-1, 1]) for (const y of [1.9, 5.4, 9]) for (const u of [8.4, 10.9]) { if (y < 3 && u < 8.5) continue; glass(s, k * u, y, 0.34, 1.7, 1.75, 2, 1, '#f5f4ef'); s.box('#d5d2c8', k * u, y - 0.98, 0.42, 1.95, 0.1, 0.3); }
+    for (const k of [-1, 1]) {
+      s.box(grey, k * 4.3, 2.4, V - 0.6, 1.15, 4.8, 1.15); s.box('#6d7072', k * 4.3, 0.15, V - 0.6, 1.3, 0.3, 1.3); solid.add(f, k * 4.3, V - 0.6, 1.15, 1.15);
+      s.box('#9c4937', k * 6.8, 2.4, V / 2, 0.7, 4.8, V); solid.add(f, k * 6.8, V / 2, 0.7, V);
+    }
+    s.box(white, 0, 4.9, V / 2, 14.6, 0.24, V + 0.3);
+    for (let j = 0; j < 17; j++) { s.box(j % 2 ? slat : '#cf6a4d', 0, 5.15 + j * 0.25, V + 0.12, 14.6, 0.2, 0.16); for (const k of [-1, 1]) s.box(slat, k * 7.25, 5.15 + j * 0.25, V / 2, 0.14, 0.2, V); }
+    s.box('#7a3123', 0, 7.1, V, 14.4, 4.3, 0.08); s.box('#dcd8cd', 0, 9.36, V / 2 + 0.05, 14.8, 0.16, V + 0.5);
+    s.sign('DEPARTMENT OF|DIGITAL MEDIA', 0, 7.15, V + 0.24, 12.6, 3.5, 0, { bg: '', fg: '#0d0e10' });
+    s.rod('#fffbe6', 0, 4.77, 2.2, 1.9, 0.05, 1.9); s.rod('#a9aaa6', 0, 4.79, 2.2, 2.2, 0.04, 2.2);
+    s.box('#1d262c', 0, 1.7, 0.35, 5.8, 3.3, 0.08); for (const k of [-2, 0, 2]) glass(s, k, 1.7, 0.42, 1.85, 3.2, 2, 2, '#9aa0a2');
+    for (let j = 0; j < 3; j++) s.box('#3b3d40', 0, 0.03 + j * 0.03, V + 1.5 - j * 0.5, 13, 0.06, 2.6 - j * 0.9);
+    s.box('#c9bfaa', 0, 0.04, V + 7, 4.4, 0.06, 9);
+    for (const k of [-1, 1]) for (let j = 0; j < 9; j++) { s.ball(j % 2 ? '#48702f' : '#5b843a', k * (3.2 + j * 0.9), 0.48, V + 3.6, 0.95, 0.85, 0.85); if (j % 3 === 1) s.ball('#d9546b', k * (3.2 + j * 0.9), 0.92, V + 3.6, 0.18, 0.16, 0.18); }
+    crowd.push({ f, u: 2, v: V + 2.4, turn: 2.6, id: 17, mode: 'stand' }, { f, u: 1.2, v: V + 3, turn: -0.5, id: 28, mode: 'stand' }, { f, u: -5.6, v: 1.6, turn: 2.9, id: 45, mode: 'stand' });
+    keepOut.push([f, 12.5, 11]); sites.push(s.done());
   }
   // ---- Right of the Main Library: a small lawn with trees before the car park.
   {

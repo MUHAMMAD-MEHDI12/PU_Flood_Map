@@ -47,6 +47,7 @@ function Icon({ name }) {
     </svg>
   );
 }
+const SONGS = [['breeze.mp3', 'Breeze'], ['garden.mp3', 'Evening garden']];
 export default function Walk({ mini, leave, audio, startCycling }) {
   const canvas = useRef(),
     map = useRef(),
@@ -56,6 +57,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     campus = useRef();
   const [state, set] = useState({ area: 'Gate 1' }),
     [music, sound] = useState(!audio.paused),
+    [song, setSong] = useState(/garden/.test(audio.src) ? 1 : 0),
     [voices, setVoices] = useState(true),
     [error, fail] = useState(false),
     [point, show] = useState(null),
@@ -91,12 +93,14 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     campus.current?.set(heard.current);
   }, [voices, state.paused]);
   const { ride, rain, paused, room, area, view } = state;
+  // First tune, second tune, then silence.
   function toggle() {
-    if (!audio.paused) audio.pause();
-    else {
-      if (!audio.src) audio.src = asset('data/mini/breeze.mp3');
-      audio.play().catch(() => sound(false));
-    }
+    const playing = !audio.paused, next = playing ? song + 1 : 0;
+    if (next >= SONGS.length) { audio.pause(); return; }
+    const src = asset('data/mini/' + SONGS[next][0]);
+    if (!audio.src.endsWith(src)) audio.src = src;
+    setSong(next);
+    audio.play().catch(() => sound(false));
   }
   useEffect(() => {
     campus.current = campusSound();
@@ -229,10 +233,10 @@ export default function Walk({ mini, leave, audio, startCycling }) {
         <button aria-pressed={rain} onClick={() => act('KeyR')} title="Toggle rain (R)">
           <Icon name="rain" /> Rain
         </button>
-        <button aria-pressed={voices} onClick={() => setVoices(!voices)} aria-label="Campus sounds" title={voices ? 'Mute steps and voices' : 'Play steps and voices'}>
+        <button aria-pressed={voices} onClick={() => setVoices(!voices)} aria-label="Campus sounds" title={voices ? 'Mute steps and birds' : 'Play steps and birds'}>
           <Icon name={voices ? 'sound' : 'mute'} />
         </button>
-        <button aria-pressed={music} onClick={toggle} aria-label="Music" title="Calm music">
+        <button aria-pressed={music} onClick={toggle} aria-label="Music" title={music ? `${SONGS[song][1]} · ${song + 1 < SONGS.length ? 'next tune' : 'music off'}` : 'Calm music'}>
           <Icon name="music" />
         </button>
         <button

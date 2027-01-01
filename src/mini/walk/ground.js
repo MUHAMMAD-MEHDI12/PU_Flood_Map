@@ -11,6 +11,7 @@ import * as T from 'three';
 import { campusExtras } from './campusExtras';
 import { covered } from './facades';
 import { libraryAt, libraryBlocked } from './library';
+import { labAt, labBlocked } from './lab';
 import { masonry, worldTexture, windowTexture, crown, leafTexture } from './surfaces';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
@@ -80,7 +81,7 @@ export function campus(scene, data, lp, clearance) {
     scene.add(m);
   }
   const buildings = data.buildings
-    .map(({ r, h, c, gone }, id) => {
+    .map(({ r, h, c, gone, n }, id) => {
       const ring = project(r),
         x = ring.map((a) => a[0]),
         z = ring.map((a) => a[1]);
@@ -90,6 +91,7 @@ export function campus(scene, data, lp, clearance) {
         h,
         c,
         gone,
+        jali: /arab|archaeo|oriental|physics|geolog|geograph|information man|mathem|gemston|history|economics|compter/i.test(n || '') || id === 1454,
         fronts: r.length && Array.from({ length: r.length / 2 }, (_, i) => covered([r[i * 2], r[i * 2 + 1]], [r[(i * 2 + 2) % r.length], r[(i * 2 + 3) % r.length]])),
         room: rooms.find((r) => r.ids.includes(id)),
         bounds: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)],
@@ -126,7 +128,7 @@ export function campus(scene, data, lp, clearance) {
     ...tunnels, bridges:over.bridges,
     at:(x,z,width)=>over.at(x,z,width) ?? tunnels.at(x,z,width)
   };
-  const extras = campusExtras(scene, data, local, lp, { passage, tunnels, over, contains });
+  const extras = campusExtras(scene, data, local, lp, { passage, tunnels, over, contains, promenades });
   const roads = [];
   for (const e of data.roads) {
     if (e.t) continue;
@@ -136,6 +138,20 @@ export function campus(scene, data, lp, clearance) {
         [u, v] = points[i],
         l = Math.hypot(u - x, v - z);
       if (l < 0.05) continue;
+      // The road in line with a tunnel has no surface between the portals.
+      const tube = tunnels.passages.find((p) => [[x, z], [u, v]].every(([a, b]) => Math.abs((a - p.x) * p.dz - (b - p.z) * p.dx) < 3.2 && Math.abs((a - p.x) * p.dx + (b - p.z) * p.dz) < p.half + 260));
+      if (tube) {
+        const along = (a, b) => (a - tube.x) * tube.dx + (b - tube.z) * tube.dz, s = along(x, z), t = along(u, v);
+        if (Math.max(Math.abs(s), Math.abs(t)) < tube.half + 1 && s * t > 0) continue;
+        const k = Math.min(Math.abs(s), Math.abs(t)), edge = tube.half;
+        if (k < edge && s * t > 0) {
+          const f = (edge - k) / Math.abs(Math.abs(t) - Math.abs(s)), near = Math.abs(s) < Math.abs(t);
+          const nx = near ? x + (u - x) * f : u + (x - u) * f, nz = near ? z + (v - z) * f : v + (z - v) * f;
+          const [a, b, c, d] = near ? [nx, nz, u, v] : [x, z, nx, nz], m = Math.hypot(c - a, d - b);
+          roads.push({ x: a, z: b, u: c, v: d, dx: (c - a) / m, dz: (d - b) / m, l: m, w: HALF[e.c], one: e.o, a: Math.atan2(c - a, d - b) });
+          continue;
+        }
+      }
       roads.push({
         x,
         z,
@@ -286,6 +302,13 @@ export function campus(scene, data, lp, clearance) {
   const panes = batch(new T.BoxGeometry(), 7000, false);
   panes.material.dispose();
   panes.material = new T.MeshPhongMaterial({ map: windowTexture(), shininess: 90, specular: 0x56646c });
+  // Cream breeze-block panels beside the windows of the old departments.
+  const lattice = batch(new T.BoxGeometry(), 2600, false);
+  lattice.material.dispose();
+  lattice.material = new T.MeshLambertMaterial({ map: texture(128, 192, (g, w, h) => {
+    g.fillStyle = '#efe6d2'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { const x = 5 + i * 20, y = 7 + j * 20.3; g.fillStyle = '#5d5142'; g.fillRect(x, y, 16, 16); g.fillStyle = '#e0d5bd'; g.beginPath(); g.moveTo(x + 8, y + 2); g.lineTo(x + 14, y + 8); g.lineTo(x + 8, y + 14); g.lineTo(x + 2, y + 8); g.fill(); }
+  }) });
   const patch = batch(new T.CircleGeometry(0.5, 16), 3300, false);
   const curb = batch(new T.BoxGeometry(), 5500, false);
   const shade = batch(new T.CircleGeometry(0.5, 13), 4000, false);
@@ -410,7 +433,7 @@ export function campus(scene, data, lp, clearance) {
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
-    for (const { ring, h, c, room, id, fronts } of blocks) {
+    for (const { ring, h, c, room, id, fronts, jali } of blocks) {
       const hall = corridors.find((p) => p.id === id);
       if (id === 1425) continue;
       const roof = new T.Mesh(polygon(ring), roofMat);
@@ -431,6 +454,14 @@ export function campus(scene, data, lp, clearance) {
           // Entrance opening for the library doors.
           for (const s of [-1, 1]) bricks.part(m, '#a75846', 0, h / 2, s * (l + 3.4) / 4, 0.225, h, (l - 3.4) / 2);
           bricks.part(m, '#a75846', 0, (h + 3.25) / 2, 0, 0.225, h - 3.25, 3.42);
+          continue;
+        }
+        if (id === 861 && i === 2) {
+          // The incubation centre door, 58% of the way along this wall.
+          const near = l * 0.58 - 1.7, far = l * 0.42 - 1.7;
+          bricks.part(m, '#a5513c', 0, h / 2, (near - l) / 2, 0.225, h, near);
+          bricks.part(m, '#a5513c', 0, h / 2, (l - far) / 2, 0.225, h, far);
+          bricks.part(m, '#a5513c', 0, (h + 3) / 2, l * 0.08, 0.225, h - 3, 3.44);
           continue;
         }
         if (id === 1449 && i <= 2) {
@@ -479,7 +510,7 @@ export function campus(scene, data, lp, clearance) {
             }
           continue;
         }
-        if (plainShell(id)) {
+        if (plainShell(id) && id !== 861) {
           bricks.part(
             m,
             id === 1445 || id === 1367 || id === 1315
@@ -524,6 +555,25 @@ export function campus(scene, data, lp, clearance) {
         if (fronts[i]) {
           // A modelled front stands against this wall.
           bricks.part(m, '#a5513c', 0, h / 2, 0, 0.225, h, l + 0.05);
+          continue;
+        }
+        if (jali) {
+          // Brown brick, white floor bands, lattice panels and green awnings.
+          bricks.part(m, '#96594a', 0, h / 2, 0, 0.225, h, l + 0.13);
+          cube.part(m, '#f3ecdc', 0, h, 0, 0.7, 0.3, l + 0.45);
+          if (Math.hypot(x - X, z - Z) > 150 || cube.count > 16200) continue;
+          const s = outside(ring, x, z, u, v);
+          for (let y = 1.97, f = 0; y < h - 1; y += 3.6, f++) {
+            if (f) cube.part(m, '#ece4d2', 0, y - 1.95, 0, 0.5, 0.26, l + 0.2);
+            const n = Math.max(1, Math.floor(l / 4.2)), w = l / n;
+            for (let k = 0; k < n; k++) {
+              const q = (k + 0.5) * w - l / 2;
+              panes.part(m, '#ffffff', 0, y, q - 0.75, 0.29, 1.76, 1.7);
+              if (w > 3.4) lattice.part(m, '#ffffff', 0, y + 0.1, q + 1.05, 0.32, 2.5, Math.min(1.6, w - 2.3));
+              if (f && (k * 3 + f + id) % 4 === 0) cube.part(m, '#2f6d4f', s * 0.55, y + 1.05, q - 0.75, 0.95, 0.05, 2, 0, 0, -s * 0.5);
+              if ((k * 7 + f * 3 + id) % 6 === 0) { cube.part(m, '#e6e4dc', s * 0.33, y - 1.25, q - 0.6, 0.34, 0.56, 0.82); cube.part(m, '#5c6163', s * 0.505, y - 1.25, q - 0.7, 0.02, 0.42, 0.42); }
+            }
+          }
           continue;
         }
         const wall = c === 0 || c === 3 ? cube : bricks;
@@ -697,6 +747,8 @@ export function campus(scene, data, lp, clearance) {
   function blocked(x, z, cam = false) {
     const deck = over.at(x,z,1.85);
     if(deck && deck.floor>.12) return deck.side>1.29;
+    // Down in the underpass only its own walls matter, not what stands above.
+    if (under && !cam) { const below = tunnels.at(x, z, 5.85); if (below) return Math.abs(below.side) > 4.92; }
     if (buses.blocked(x, z)) return true;
     const across = Math.abs((x - gx) * gateZ - (z - gz) * gateX),
       ahead = (x - gx) * gateX + (z - gz) * gateZ;
@@ -737,6 +789,7 @@ export function campus(scene, data, lp, clearance) {
     if (crossing && !crossing.covered && Math.abs(crossing.side) > 4.92) return true;
     if (crossing?.covered && Math.abs(crossing.side) < 2.75) return false;
     if (libraryAt(x, z)) return libraryBlocked(x, z, cam);
+    if (labAt(x, z)) return labBlocked(x, z, cam);
     const gateZLocal=z-gateOffset;
     if (!cam && gateZLocal > -3.25 && gateZLocal < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
       const a = (gate.open * Math.PI) / 2;

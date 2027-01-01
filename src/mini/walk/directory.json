@@ -266,7 +266,6 @@
 {"name":"Library Back Road","group":"Routes","point":[4860,-1506],"view":[4812,-1564.5],"featured":true},
 {"name":"Faisal Auditorium Bike Parking","group":"Parking","point":[5006,-969],"view":[5019,-951],"featured":true},
 {"name":"Meezan Bank ATM","group":"Banking","point":[5047,-949.5],"view":[5052.5,-943],"featured":true},
-{"name":"CHEP Clock Tower","group":"Facilities","point":[4787.5,-1126.5],"view":[4806,-1119],"featured":true},
 {"name":"Undergraduate Centre Gate","group":"Facilities","point":[4839.9,-1178.3],"view":[4856,-1158.5],"featured":true},
 {"name":"Canal Crossing · Above Underpass 1","group":"Routes","point":[4922.4,-1516.7],"view":[4902.6,-1500],"featured":true},
 {"name":"PU Cricket Ground","group":"Sports","point":[5416.8,-1513.8],"view":[5393.6,-1497.9],"featured":true},
@@ -280,5 +279,11 @@
 {"name":"Hailey College · Anis Block","group":"Departments","point":[4561.9,-1781.6],"view":[4577.5,-1794.5],"featured":true},
 {"name":"College of Earth & Environmental Sciences (CEES)","group":"Departments","point":[3797.4,-1786.9],"view":[3820,-1804],"featured":true},
 {"name":"Library Lawn","group":"Facilities","point":[4738.5,-1486],"view":[4747,-1470.5],"featured":true},
-{"name":"IBA Ground","group":"Sports","point":[4040,-2190],"view":[4075,-2215],"featured":true}
+{"name":"IBA Ground","group":"Sports","point":[4040,-2190],"view":[4075,-2215],"featured":true},
+{"name":"Business Incubation Center · GSAL Lab","group":"Departments","alias":"BIC GeoScape Analytics Lab incubation enter inside","point":[4115.98,-2209.05],"view":[4128.4,-2222.1],"featured":true},
+{"name":"Department of Digital Media","group":"Departments","alias":"media communication","point":[4310.5,-2076.8],"view":[4301.6,-2086.4],"featured":true},
+{"name":"IBA Gate & Parking","group":"Parking","alias":"business administration entrance","point":[4282,-2158.5],"view":[4291,-2149.5],"featured":true},
+{"name":"Faisal Auditorium Lawn","group":"Facilities","alias":"chain zanjeer selfie students ground","point":[5068,-994.5],"view":[5058.5,-987],"featured":true},
+{"name":"Geography – Geology Corridor","group":"Departments","alias":"covered walkway","point":[5035,-1206.7],"view":[5046.5,-1215.9],"featured":true},
+{"name":"Mathematics – Physics Corridor","group":"Departments","alias":"covered walkway","point":[5045,-1263.7],"view":[5057.6,-1273.8],"featured":true}
 ]

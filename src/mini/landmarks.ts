@@ -30,11 +30,11 @@ export const views: [string, number, number, number, number][] = [
   ['Examination Halls', 3698.7, -794.5, 3692.5, -819.84],
   ['Space Science', 3578, -2084, 3564.55, -2072.2],
   ['Faculty of Agricultural Sciences', 3968.85, -1888.55, 3954.65, -1902.63],
-  ['Geography', 5061.7, -1213.62, 5049.78, -1204.54],
+  ['Geography', 5056.2, -1223.2, 5043.2, -1213.3],
   ['Sir Syed Hostel', 5075.3, -1475.98, 5067.05, -1486.05],
   ['Quaid-e-Azam Hostel', 5107.9, -1651.3, 5118.05, -1638.9],
-  ['Library underpass', 4879.8, -1480.6, 4922.4, -1516.75],
-  ['South underpass', 4439.6, -2019.6, 4485.45, -2057.8],
+  ['Library underpass', 4848.5, -1454, 4922.4, -1516.75],
+  ['South underpass', 4406.2, -1991.9, 4485.45, -2057.8],
   ['Hostel Road', 5141.5, -1706.6, 5158, -1689.3],
   ['Gate 1 · Inside', 4806, -584, 4819.4, -566.57],
   ['Hostel Gate · Halls 4 & 8', 5291.3, -1519.4, 5283.2, -1512.73],
@@ -109,7 +109,7 @@ const heights: Record<number, number> = {
   498: 5.1,
   638: 4.95,
   1425: 0.13,
-  861: 8.4,
+  861: 5.7,
   869: 8.4,
   290: 12.6,
   581: 11.7,
@@ -1265,7 +1265,7 @@ export function architecture(
     }
     a.finish();
   }
-  for (const id of [869, 861, 498, 581, 290]) {
+  for (const id of [869, 498, 581, 290]) {
     const { wall, box, window, door, post, garden, label, lattice, finish, path, walkers } = shop(id);
     const r = data.buildings[id].r,
       h = data.buildings[id].h;
@@ -1687,11 +1687,11 @@ export function architecture(
   }
   {
     const { frame, label, post, finish, path, walkers } = shop(1454);
-    frame(5049.78, -1204.54, 0.796, -0.605);
+    frame(5043.2, -1213.3, 0.796, -0.605);
     path(36, 5, 4.2);
     path(5, 13, 13.2);
     walkers(16, 4.4);
-    frame(5059.15, -1202.48, 0.796, -0.605);
+    frame(5057.2, -1205.2, 0.796, -0.605);
     for (const s of [-1, 1]) post('#888c88', s * 0.9, 2.1, 0, 0.081, 4.2);
     ['Political Science', 'Economics', 'Geology', 'Geography'].forEach((s, i) => {
       label('←   ' + s + '    ', 0, 4.1 - i * 0.68, 0.05, 3.55, 0.61, '#113d86', '#ffffff');

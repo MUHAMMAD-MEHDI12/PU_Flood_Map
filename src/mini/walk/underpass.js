@@ -11,16 +11,34 @@ export function crossings(scene, data, local) {
     if (!road.t || road.c !== 5) continue;
     const [a, b] = local(...road.p),
       [u, v] = local(...road.p.slice(-2));
-    const half = Math.hypot(a - u, b - v) / 2;
-    if (half < 25) continue;
-    const dx = (a - u) / (2 * half),
-      dz = (b - v) / (2 * half),
-      x = (a + u) / 2,
-      z = (b + v) / 2;
+    const link = Math.hypot(a - u, b - v) / 2;
+    if (link < 25) continue;
+    const dx = (a - u) / (2 * link),
+      dz = (b - v) / (2 * link),
+      cx = (a + u) / 2,
+      cz = (b + v) / 2;
+    // A campus road runs across each approach. Extend the covered length past
+    // it, so that road becomes a bridge instead of ending at the open ramp.
+    let low = -link, high = link;
+    for (const other of data.roads) {
+      if (other.t || other.quiet) continue;
+      for (let i = 0; i + 3 < other.p.length; i += 2) {
+        const [p, q] = local(other.p[i], other.p[i + 1]), [r, s] = local(other.p[i + 2], other.p[i + 3]);
+        const sideA = (p - cx) * dz - (q - cz) * dx, sideB = (r - cx) * dz - (s - cz) * dx;
+        if (Math.abs(sideA - sideB) < 3 || Math.min(sideA, sideB) > 5 || Math.max(sideA, sideB) < -5) continue;
+        const along = ((p - cx) * dx + (q - cz) * dz + (r - cx) * dx + (s - cz) * dz) / 2;
+        if (Math.abs(along) < link || Math.abs(along) > link + 40) continue;
+        if (along < 0) low = Math.min(low, along - 6.2);
+        else high = Math.max(high, along + 6.2);
+      }
+    }
+    const half = (high - low) / 2, mid = (high + low) / 2,
+      x = cx + mid * dx,
+      z = cz + mid * dz;
     const angle = Math.atan2(dx, dz);
     passages.push({ x, z, dx, dz, half, angle });
     const m = new T.Matrix4().makeRotationY(angle).setPosition(x, 0, z);
-    const pieces = new Pieces(2700);
+    const pieces = new Pieces(4200);
     const box = (...args) => pieces.part(m, ...args);
     const ivory = '#e6d6b6',
       sand = '#bc8057',

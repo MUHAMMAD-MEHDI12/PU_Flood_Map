@@ -3,6 +3,7 @@ import { inscription } from '../inscription';
 import {gateOffset} from '../survey';
 import { entrance } from './entrance';
 import { libraryAt } from './library';
+import { labAt } from './lab';
 import * as T from 'three';
 import { painter, student, scooter } from './models';
 // Interior fit-outs sit within the existing Overture shells, in the Gate 1 frame.
@@ -16,6 +17,7 @@ export const roomAt = (x, z) =>
   corridors.find((r) => r.inside(x, z)) ||
   classroomAt(x, z) ||
   libraryAt(x, z) ||
+  labAt(x, z) ||
   rooms.find((r) => {
     const [u, v] = relative(r, x, z);
     return Math.abs(u) < 10.55 && v > -7.25 && v < 8.55;

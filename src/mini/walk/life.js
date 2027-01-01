@@ -66,7 +66,7 @@ export function life(scene, data, world, low) {
     const path = world.level(x, z);
     if (Math.abs(x) < 110 && Math.abs(z) < 115) security(x, z, t, dt);
     if (!hide) {
-      p.place(x, z, yaw, 0.061 + (path?.floor ?? 0));
+      p.place(x, z, yaw, 0.061 + (path?.floor ?? world.extras.step(x, z)));
       if (ride === 'cycle') {
         p.base.rotation.order = 'YXZ';
         p.base.rotation.z = bank;
@@ -159,11 +159,10 @@ export function life(scene, data, world, low) {
     world.heard.length = 0;
     walk(x, z, t, (u, v, angle, height, size, id, stride, covered, key) => {
       if (p.packs.torso.count > (low ? 76 : 130) || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
-      p.place(u, v, angle, height, size);
+      p.place(u, v, angle, height + (height === 0.043 ? world.extras.step(u, v) : 0), size);
       student(p, id, stride, 1, 'walk', rain && !covered);
       world.heard.push({ key, id, u, v, stride });
     });
-    world.extras.voices(x, z, world.heard);
     acc += dt * (rain ? 0.72 : 1);
     while (acc >= 0.04) {
       traffic.step(0.04);

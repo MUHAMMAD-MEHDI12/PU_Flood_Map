@@ -8,7 +8,12 @@ import { student, motorbike, vehicle } from './models';
 import { masonry, crown, leafTexture } from './surfaces';
 import { prepareLibrary, fitLibrary } from './library';
 import { sportsGrounds } from './sports';
-import { facades } from './facades';
+import { facades, palms } from './facades';
+import { corridors as walkways, corridorGap } from './corridors';
+import { precinct } from './precinct';
+import { prepareLab, fitLab } from './lab';
+import directory from './directory.json';
+import fit from '../footprints.json';
 import { ironFences } from '../footprints';
 
 const dist = (x, y, a, b, c, d) => {
@@ -17,9 +22,11 @@ const dist = (x, y, a, b, c, d) => {
 };
 // Places requested by the campus owner. Positions come from the mapped
 // polygons, satellite views and the owner's description, in grid metres.
-export function campusExtras(scene, data, local, low, { passage, tunnels, over, contains }) {
+export function campusExtras(scene, data, local, low, { passage, tunnels, over, contains, promenades }) {
   prepareLibrary(data, local);
+  prepareLab(data, local);
   const solid = colliders(), trees = [], keepOut = [], sites = [], crowd = [];
+  void passage;
   const grounds = sportsGrounds(scene, local, low, solid);
   // ---- Helpers on the grid
   const segs = [];
@@ -55,7 +62,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     if (!chunks.has(k)) chunks.set(k, { x: (Math.floor(x / 190) + 0.5) * 190, z: (Math.floor(z / 190) + 0.5) * 190, parts: [], hedge: [] });
     return chunks.get(k);
   }
-  const base = new T.Object3D();
+  const base = new T.Object3D(), dark = '#17191c';
   const mat = (x, z, a) => { base.position.set(x, 0, z); base.rotation.set(0, a, 0); base.updateMatrix(); return base.matrix.clone(); };
   function panel(p, q, style) {
     const [x, z] = local(...p), [u, v] = local(...q), l = Math.hypot(u - x, v - z), a = Math.atan2(u - x, v - z), m = mat((x + u) / 2, (z + v) / 2, a), c = chunk(x, z);
@@ -75,6 +82,11 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       for (const y of [0.5, 1.72]) add(black, 0, y, 0, 0.05, 0.06, l);
       const bars = low ? 9 : 16;
       for (let k = 0; k < bars; k++) { const q = -l / 2 + ((k + 0.5) * l) / bars; add(black, 0, 1.15, q, 0.032, 1.66, 0.032); if (!low) add(black, 0, 2.02, q, 0.055, 0.12, 0.055); }
+    } else if (style === 'low') {
+      // Three-foot railings in front of the institute lawns.
+      add(dark, 0, 0.5, l / 2, 0.08, 1, 0.08);
+      for (const y of [0.16, 0.88]) add(dark, 0, y, 0, 0.04, 0.045, l);
+      for (let k = 0, n = low ? 6 : 12; k < n; k++) add(dark, 0, 0.5, -l / 2 + ((k + 0.5) * l) / n, 0.024, 0.78, 0.024);
     } else {
       // Plastered walls with a brick base beside the canal roads.
       add('#a4583f', 0, 0.4, 0, 0.26, 0.8, l + 0.02);
@@ -138,8 +150,54 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     });
     points.push(points[0]);
     // A gateway every 90 m or so keeps the grounds open to walkers.
-    runWall(points.map((p, i) => (i % 27 === 12 ? null : p)), 'iron', ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 1));
+    runWall(points.map((p, i) => (i % 27 === 12 ? null : p)), 'iron', ([x, y]) => dist(x, y, 4116, -2209, 4139, -2233) > 7 && roadGap(x, y) > 1.3 && !inBuilding(x, y, 1));
   }
+  // 1c. The rest of the IBA compound, the lawn beside Digital Media and the
+  // black fence in front of Hailey College.
+  const line = (points, step = 3.2) => points.slice(1).flatMap(([c, d], i) => { const [a, b] = points[i], l = Math.hypot(c - a, d - b), n = Math.max(1, Math.round(l / step)); return Array.from({ length: n + (i === points.length - 2 ? 1 : 0) }, (_, k) => [a + ((c - a) * k) / n, b + ((d - b) * k) / n]); });
+  const clearOf = ([x, y]) => { const [a, b] = local(x, y); return roadGap(x, y) > 0.9 && !inBuilding(x, y, 0.5) && !blockedByPassage(a, b); };
+  runWall(line([[4287.3, -2163.8], [4292, -2167.4], [4193.8, -2263.9], [4171.5, -2286]]), 'iron', clearOf);
+  runWall(line([[4321, -2131.5], [4371, -2077.2]]), 'iron', clearOf);
+  runWall(line([[4273, -2105.8], [4300.5, -2079.4]]), 'iron', (p) => clearOf(p) && Math.hypot(p[0] - 4299, p[1] + 2083) > 6);
+  runWall(line([[4300.6, -2139.6], [4285, -2126.5], [4274, -2114.5]]), 'iron', clearOf);
+  // 1d. Tuff-tile footpaths a foot above the road, and low black railings in
+  // front of each institute's ground.
+  const tiles = new Map(), views = directory.filter((d) => d.view && d.point).map((d) => [...d.view, ...d.point]);
+  const tileKey = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
+  function footway(id, sides, style) {
+    const e = data.roads[id], w = e.w ?? HALF[e.c];
+    for (let i = 0; i + 3 < e.p.length; i += 2) {
+      const [a, b, c, d] = e.p.slice(i, i + 4), l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l, other = (s) => s.id === id && Math.abs(s.a - a) + Math.abs(s.b - b) < 0.01;
+      for (const side of sides) {
+        const at = (t, off) => [a + dx * t - dy * off * side, b + dy * t + dx * off * side], fence = [], n = Math.round(l / 1.2);
+        for (let k = 0; k < n; k++) {
+          const p = at(((k + 0.5) * l) / n, w + 1.28), [x, z] = local(...p);
+          if (roadGap(...p, other) < 1.5 || inBuilding(...p, 1) || tunnels.at(x, z, 8) || over.at(x, z, 5)) continue;
+          const [u, v] = local(p[0] + dx, p[1] + dy), m = mat(x, z, Math.atan2(u - x, v - z)), len = l / n, ch = chunk(x, z);
+          ch.parts.push([m, k % 2 ? '#8f5f4e' : '#876a5c', 0, 0.16, 0, 1.76, 0.3, len]);
+          for (const q of [-1, 1]) ch.parts.push([m, k % 4 < 2 ? '#e9e6da' : '#2b2d2f', q * 0.94, 0.17, 0, 0.14, 0.34, len]);
+          if (!low) for (const q of [-0.44, 0, 0.44]) ch.parts.push([m, '#8a7f73', q, 0.312, 0, 0.025, 0.004, len]);
+          const key = tileKey(x, z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push([x, z, u - x, v - z, len]);
+        }
+        for (let k = 0, m = Math.max(1, Math.round(l / 2.4)); k <= m; k++) {
+          const t = (k * l) / m, p = at(t, style === 'iron' ? w + 3.4 : w + 2.85), gate = t % 34 > 15 && t % 34 < 18.5;
+          fence.push(style && !gate && corridorGap(...p) > 3.6 && views.every((q) => dist(...p, ...q) > 2.6) ? p : null);
+        }
+        if (style) runWall(fence, style, (p) => roadGap(...p, other) > 1.6 && clearOf(p));
+      }
+    }
+  }
+  for (const id of [947, 948, 445, 628, 627, 626, 457, 458, 450]) footway(id, [-1, 1], 'low');
+  // Hailey College stands on the west of its road.
+  footway(813, [1]); footway(813, [-1], 'iron');
+  const step = (x, z) => {
+    let best = 0;
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, p, q, l] of tiles.get(Math.floor(x / 4) + i + ',' + (Math.floor(z / 4) + j)) || []) {
+      const along = Math.abs((x - a) * p + (z - b) * q), across = Math.abs((x - a) * q - (z - b) * p);
+      if (along < l / 2 + 0.06 && across < 1.2) best = Math.max(best, 0.27 * Math.min(1, (1.2 - across) / 0.3));
+    }
+    return best;
+  };
   // 2. Both canal roads: walls toward the university and the hostels, with
   // close planting that screens the water from either side.
   const inner = water[0];
@@ -206,11 +264,11 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
 
   // ---- 3. Bike parking, on the right of Faisal Auditorium as you face it.
   const paint = ['#a8322b', '#1f2226', '#23508a', '#a8322b', '#3a3d42', '#1f2226', '#8d1f2b', '#c9ccce'];
-  function shed(s, u, v, len, turn = 0) {
+  function shed(s, u, v, len, turn = 0, deep = 4) {
     s.at(u, v, turn);
-    for (let k = -len / 2; k <= len / 2 + 0.01; k += len / Math.ceil(len / 4)) for (const q of [-1.5, 1.5]) s.rod('#4b555b', k, 1.3, q, 0.09, 2.6 + (q > 0 ? 0.3 : 0), 0.09);
-    s.box('#8fa0a4', 0, 2.78, 0, len + 0.8, 0.05, 4, -0.1);
-    for (let k = -len / 2; k < len / 2; k += 0.5) s.box('#7d8e92', k, 2.82, 0, 0.06, 0.04, 4, -0.1);
+    for (let k = -len / 2; k <= len / 2 + 0.01; k += len / Math.ceil(len / 4)) for (const q of [0.5 - deep / 2, deep / 2 - 0.5]) s.rod('#4b555b', k, 1.3, q, 0.09, 2.6 + (q > 0 ? 0.3 : 0), 0.09);
+    s.box('#8fa0a4', 0, 2.78, 0, len + 0.8, 0.05, deep, -0.1);
+    for (let k = -len / 2; k < len / 2; k += 0.5) s.box('#7d8e92', k, 2.82, 0, 0.06, 0.04, deep, -0.1);
   }
   function bikes(s, u, v, len, turn, seed) {
     const n = Math.floor(len / 0.82);
@@ -253,40 +311,6 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     solid.add(f, 0, -1.2, 3.8, 0.8); for (const k of [-1, 1]) solid.add(f, k * 1.72, 0, 0.2, 2.7);
     crowd.push({ f, u: 0, v: -0.25, turn: 0, id: 15, mode: 'stand' }, { f, u: -0.2, v: 2.3, turn: 0.1, id: 27, mode: 'stand' }, { f, u: 2.3, v: 0.5, turn: Math.PI, id: 37, mode: 'guard' });
     keepOut.push([f, 4.6, 5.6]); sites.push(s.done());
-  }
-  // ---- 5. Clock tower on the green at the CHEP crossing.
-  const hands = [];
-  {
-    const f = frame(local, 4787.5, -1126.5, 0.62, -0.78), s = site(scene, f, 420, { box: 260, rod: 40 });
-    masonry(s.packs.box.material);
-    s.at(0, 0);
-    for (const [w, y, h] of [[5.6, 0.15, 0.3], [4.6, 0.45, 0.3], [3.6, 0.75, 0.3]]) s.box('#cfc8b9', 0, y, 0, w, h, w);
-    s.box('#9c4f3a', 0, 5.2, 0, 2.3, 8.8, 2.3);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box('#e4ddcd', a * 1.12, 5.3, b * 1.12, 0.34, 9, 0.34);
-    for (const y of [1.2, 4, 7]) s.box('#e4ddcd', 0, y, 0, 2.56, 0.2, 2.56);
-    for (let q = 0; q < 4; q++) { s.at(0, 0, (q * Math.PI) / 2); s.box('#2f3b40', 0, 2.6, 1.16, 0.8, 1.9, 0.04); s.box('#2f3b40', 0, 5.5, 1.16, 0.55, 1.9, 0.04); for (let j = 0; j < 7; j++) s.box('#e4ddcd', 0, 4.75 + j * 0.25, 1.19, 0.56, 0.05, 0.04); }
-    s.at(0, 0);
-    s.box('#e9e3d5', 0, 11.2, 0, 3.5, 3.5, 3.5); s.box('#1c4a78', 0, 9.5, 0, 3.8, 0.22, 3.8); s.box('#1c4a78', 0, 13.05, 0, 4, 0.26, 4);
-    s.cap('#2f6a58', 0, 14.3, 0, 4.4, 2.3, 4.4); s.rod('#d5a748', 0, 15.8, 0, 0.09, 1.1, 0.09);
-    const dial = document.createElement('canvas'); dial.width = dial.height = 512;
-    const g = dial.getContext('2d'); g.translate(256, 256);
-    g.fillStyle = '#14375c'; g.beginPath(); g.arc(0, 0, 254, 0, 7); g.fill(); g.fillStyle = '#fbf7ea'; g.beginPath(); g.arc(0, 0, 232, 0, 7); g.fill();
-    g.fillStyle = '#16222e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 52px Georgia';
-    for (let h = 1; h <= 12; h++) g.fillText(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][h - 1], 176 * Math.sin((h * Math.PI) / 6), -176 * Math.cos((h * Math.PI) / 6));
-    for (let k = 0; k < 60; k++) { g.save(); g.rotate((k * Math.PI) / 30); g.fillRect(-(k % 5 ? 1.5 : 4), -228, k % 5 ? 3 : 8, k % 5 ? 12 : 20); g.restore(); }
-    const map = new T.CanvasTexture(dial); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
-    const face = new T.MeshBasicMaterial({ map, transparent: true }), ink = new T.MeshBasicMaterial({ color: '#16222e' });
-    for (let q = 0; q < 4; q++) {
-      const side = new T.Group(); side.position.set(f.x, 11.2, f.z); side.rotation.y = f.angle + (q * Math.PI) / 2; s.group.add(side);
-      const disc = new T.Mesh(new T.PlaneGeometry(3, 3), face); disc.position.z = 1.77; side.add(disc);
-      for (const [len, w, kind] of [[0.72, 0.13, 'h'], [1.1, 0.085, 'm']]) {
-        const arm = new T.Group(), b = new T.Mesh(new T.BoxGeometry(w, len, 0.03), ink); b.position.y = len / 2 - 0.12; arm.add(b); arm.position.z = kind === 'h' ? 1.81 : 1.84; side.add(arm); hands.push([arm, kind]);
-      }
-    }
-    s.sign('UNIVERSITY OF THE PUNJAB', 0, 9.05, 1.3, 2.5, 0.3, 0, { bg: '#1c4a78' });
-    for (let k = 0; k < 20; k++) { const a = k * 0.314; s.ball(k % 3 ? '#d8862f' : '#b93a32', 3.3 * Math.cos(a), 0.34, 3.3 * Math.sin(a), 0.42, 0.34, 0.42); }
-    solid.add(f, 0, 0, 3.6, 3.6);
-    keepOut.push([f, 5, 5]); sites.push(s.done());
   }
   // ---- 6. Undergraduate Centre: a low front gate, flowering hedges and the stair tower.
   {
@@ -333,6 +357,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     s.box('#85847f', 0, 0.02, 0, 31, 0.05, 27);
     for (const v of [9.6, 3.2]) { shed(s, -5, v, 18); bikes(s, -5, v, 17.5, 0, Math.round(v)); for (const k of [-14, 4]) solid.add(f, k, v, 0.2, 3); }
     const colors = ['#d9dbd8', '#2c3137', '#8a2b2b', '#c9c5b8', '#3a5675', '#e9e9e5', '#6c7378'];
+    shed(s, 0, -8.6, 27, 0, 5.4);
     for (let k = 0; k < 9; k++) {
       const u = -12 + k * 3;
       s.at(0, 0); s.box('#f3f0e4', u - 1.5, 0.055, -8.6, 0.09, 0.012, 5);
@@ -340,6 +365,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       s.at(u, -8.6, k % 2 ? 0 : Math.PI, 0.03); vehicle(s, 'car', colors[k % 7], false); solid.add(f, u, -8.6, 1.9, 4.3);
     }
     s.at(0, 0);
+    shed(s, 12, 3.6, 13, Math.PI / 2, 5.4);
     for (let k = 0; k < 3; k++) { s.at(12, 8 - k * 4.4, Math.PI / 2, 0.03); vehicle(s, 'car', colors[(k + 4) % 7], false); solid.add(f, 12, 8 - k * 4.4, 4.3, 1.9); }
     s.at(0, 0);
     for (const k of [7.2, 10.8]) s.rod('#525b60', k, 1.5, 13.4, 0.09, 3, 0.09);
@@ -349,18 +375,37 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   }
   // ---- 7b. HBL car park opposite Political Science: open ground with bays.
   {
-    const f = frame(local, 4911.5, -1076.5, -0.785, 0.62), s = site(scene, f, 170, { box: 1100, rod: 900, soft: 260, ball: 90, shade: 60 });
+    const f = frame(local, 4911.5, -1076.5, -0.785, 0.62), s = site(scene, f, 170, { box: 1500, rod: 1000, soft: 260, ball: 90, shade: 60 });
     s.at(0, 0);
     s.box('#7f7e7a', 0, 0.022, 0, 62, 0.05, 15.5);
     const colors = ['#e6e6e2', '#2a2f35', '#b9bcbc', '#7f2727', '#dcd6c6', '#33506f', '#8d9296'];
     for (let k = 0; k <= 15; k++) s.box('#f1eee2', -19.5 + k * 2.9, 0.056, 4.9, 0.09, 0.012, 5);
     for (let k = 0; k < 15; k++) { if (k === 4 || k === 9 || k === 13) continue; const u = -18 + k * 2.9; s.at(u, 4.9, k % 3 ? 0 : Math.PI, 0.03); vehicle(s, 'car', colors[(k * 3) % 7], false); solid.add(f, u, 4.9, 1.9, 4.3); }
+    shed(s, 2.3, 4.9, 44, 0, 5.4); shed(s, 10, -5.4, 30);
     bikes(s, 10, -5.4, 30, 0, 3);
     s.at(0, 0);
     for (const k of [-22.4, -19.2]) s.rod('#525b60', k, 1.5, -6.9, 0.09, 3, 0.09);
     s.sign('HBL PARKING', -20.8, 2.7, -6.96, 3.5, 0.8, Math.PI, { bg: '#124a78' }); s.sign('HBL PARKING', -20.8, 2.7, -6.84, 3.5, 0.8, 0, { bg: '#124a78' });
     crowd.push({ f, u: -7.6, v: 0.6, turn: 0.5, id: 23, mode: 'stand' }, { f, u: -6.8, v: 1.2, turn: 2.2, id: 29, mode: 'stand' }, { f, u: -17.5, v: -3.5, turn: 0, id: 39, mode: 'guard' });
     keepOut.push([f, 31, 8]); sites.push(s.done());
+  }
+  // ---- 7c. Every other digitised car and motorcycle park, under steel sheds.
+  const cars = ['#e6e6e2', '#2a2f35', '#b9bcbc', '#7f2727', '#dcd6c6', '#33506f', '#8d9296'];
+  for (const [n, [e, y, dx, dy, L, W, name]] of fit.parks.entries()) {
+    const f = frame(local, e, y, -dy, dx), bike = /bike/i.test(name), gap = bike ? 6.2 : 11, rows = Math.max(1, Math.min(4, Math.floor((W - 4) / gap) + 1)), runs = [];
+    const world = (u, v) => { const [x, z] = f.point(u, v), [x0, z0] = local(e, y), [x1, z1] = local(e + 1, y), [x2, z2] = local(e, y + 1); const a = x - x0, b = z - z0; return [e + a * (x1 - x0) + b * (z1 - z0), y + a * (x2 - x0) + b * (z2 - z0)]; };
+    const fits = (u, v, deep) => [-4, 0, 4].every((a) => [-deep / 2, deep / 2].every((b) => { const p = world(u + a, v + b); const [x, z] = local(...p); return roadGap(...p) > 2.4 && !inBuilding(...p, 1) && corridorGap(...p) > 4 && !tunnels.at(x, z, 9) && keepOut.every(([o, w, d]) => { const [i, j] = o.uv(x, z); return Math.abs(i) > w || Math.abs(j) > d; }); }));
+    for (let r = 0; r < rows; r++) for (let u = -L / 2 + 5.5; u <= L / 2 - 4.5; u += 9) { const v = (r - (rows - 1) / 2) * gap; if (fits(u, v, bike ? 3.4 : 5)) runs.push([u, v]); }
+    if (!runs.length) continue;
+    const s = site(scene, f, low ? 110 : 150, { box: runs.length * (bike ? 110 : 110) + 20, rod: runs.length * (bike ? 120 : 60) + 20, soft: runs.length * 30 + 10, ball: runs.length * 24 + 10, shade: runs.length * 4 + 4 });
+    for (const [i, [u, v]] of runs.entries()) {
+      s.at(0, 0); s.box('#7f7e7a', u, 0.012, v, 9, 0.036, bike ? 4.4 : 7.4);
+      shed(s, u, v, 8.2, 0, bike ? 4 : 5.4); keepOut.push([{ uv: (x, z) => { const [a, b] = f.uv(x, z); return [a - u, b - v]; } }, 5.2, bike ? 3 : 4]);
+      if (bike) bikes(s, u, v, 8, 0, n + i);
+      else for (let k = 0; k < 3; k++) { if ((k * 5 + i * 3 + n) % 4 === 0) continue; const a = u - 2.8 + k * 2.8; s.at(a, v, (k + i) % 3 ? 0 : Math.PI, 0.03); vehicle(s, 'car', cars[(k * 3 + i + n) % 7], false); solid.add(f, a, v, 1.9, 4.3); }
+    }
+    s.at(0, 0); const [u, v] = runs[0]; s.rod('#525b60', u - 4.9, 1.4, v, 0.09, 2.8, 0.09); s.sign('P', u - 4.9, 2.9, v + 0.06, 0.8, 0.8, 0, { bg: '#1c63b0' });
+    sites.push(s.done());
   }
   // ---- 8. Tall trees on both sides of the road behind the library.
   {
@@ -414,12 +459,19 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     }
     sites.push(s.done());
   }
+  walkways(scene, local, { solid, sites, crowd, promenades });
+  precinct(scene, local, { solid, sites, crowd, keepOut, trees, shed, palms, low });
+  // Shade trees over the Hailey College footpath.
+  { const p = data.roads[813].p, [a, b, c, d] = p, l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l;
+    for (let t = 5; t < l - 3; t += 7.5) for (const k of [-1, 1]) { const q = k > 0 ? 6.1 : 7.4, x = a + dx * t - dy * k * q, y = b + dy * t + dx * k * q, [u, v] = local(x, y); if (roadGap(x, y) > 1 && !inBuilding(x, y, 1)) trees.push([u, v, 4 + 0.4 * Math.sin(t), 700 + Math.round(t * 3 + k), 8.6 + Math.sin(t)]); } }
+  const office = fitLab(scene);
+  const [ox, oz] = local(0, 0), [ex, ez] = local(1, 0), [nx, nz] = local(0, 1), toGrid = (x, z) => [(x - ox) * (ex - ox) + (z - oz) * (ez - oz), (x - ox) * (nx - ox) + (z - oz) * (nz - oz)];
   const fronts = facades(scene, local, { solid, trees, keepOut, sites, crowd });
   return {
-    solid, grounds, library: fitLibrary(scene),
+    solid, grounds, step, library: fitLibrary(scene), office,
     trees: [...trees, ...grounds.trees],
     // True when an existing tree can stay.
-    keep: (x, z) => grounds.keep(x, z) && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
+    keep: (x, z) => grounds.keep(x, z) && !step(x, z) && corridorGap(...toGrid(x, z)) > 3.3 && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
     onDeck: (x, z) => { const t = tunnels.at(x, z, 2.7); return t?.covered; },
     stream(x, z) {
       for (const c of chunks.values()) c.group.visible = Math.hypot(c.x - x, c.z - z) < (low ? 380 : 620);
@@ -427,9 +479,8 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       grounds.stream(x, z);
     },
     draw(p, t, x, z) {
-      const now = new Date(), minutes = ((now.getUTCHours() + 5) % 24) * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
-      for (const [arm, kind] of hands) arm.rotation.z = -(kind === 'h' ? minutes / 720 : minutes / 60) * 2 * Math.PI;
       this.library.draw(p, t, x, z);
+      office.draw(p, t, x, z);
       for (const c of crowd) {
         const [a, b] = c.f.point(c.u, c.v);
         if (Math.hypot(a - x, b - z) > 60 || Math.hypot(a - x, b - z) < 0.6) continue;
@@ -438,14 +489,6 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       }
       fronts.draw(p, t, x, z);
       grounds.draw(p, t, x, z);
-    },
-    // People who stand or sit together can be heard talking.
-    voices(x, z, heard) {
-      crowd.forEach((c, i) => {
-        if (c.mode === 'guard') return;
-        const [u, v] = c.f.point(c.u, c.v);
-        if (Math.hypot(u - x, v - z) < 16) heard.push({ key: -1 - i, id: c.id, u, v });
-      });
     },
   };
 }

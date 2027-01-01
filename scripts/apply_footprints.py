@@ -132,6 +132,52 @@ drop |= {k for k, r in enumerate(rings) if k not in custom and core.contains(r) 
 ee = (4697.0, -1407.0, -0.777, 0.629)
 far = Polygon([(ee[0] + ee[2] * v - ee[3] * u, ee[1] + ee[3] * v + ee[2] * u) for u, v in ((-60, -3), (60, -3), (60, -140), (-60, -140))])
 replace[1378] = list(rings[1378].intersection(far).simplify(0.2).exterior.coords)[:-1]
+# Covered corridors, along the strips between the digitised courtyards.
+corridors = {
+    "geology": [(4994.7, -1174.6), (5044.0, -1213.9)], "physics": [(4970.8, -1204.5), (5055.0, -1271.7)],
+    "archaeology": [(5006.0, -1141.0), (5068.2, -1186.4)], "spine": [(4950.5, -1230.0), (5014.5, -1149.8)],
+    "maths": [(4948.0, -1234.2), (5036.0, -1299.5)], "arabic": [(5006.5, -1137.0), (5045.5, -1087.5)],
+    "economics": [(4956.0, -1113.0), (4988.0, -1139.0)],
+}
+tubes = {k: LineString(v).buffer(2.2, cap_style=2) for k, v in corridors.items()}
+drop |= {1455, 1456, 1457, 1458}
+DEPT = re.compile(r"arab|archaeo|oriental|physics|geolog|geograph|information man|mathem|gemston|history|economics|compter", re.I)
+wings = [(p, h) for p, h, c, n in added if DEPT.search(n)] + [(Polygon(replace[1454]), 10.8)]
+bridges = []
+for key, (a, b) in corridors.items():
+    line, L = LineString([a, b]), math.dist(a, b)
+    d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+    spans = []
+    for w, h in wings:
+        if w.distance(line) > 3.4:
+            continue
+        t = [(x - a[0]) * d[0] + (y - a[1]) * d[1] for x, y in w.exterior.coords]
+        lo, hi = max(0, min(t)), min(L, max(t))
+        if 3 < hi - lo and max(t) - min(t) < 17:
+            spans.append([lo, hi, min(h, 10.8)])
+    spans.sort()
+    for q in spans:
+        if bridges and bridges[-1]["k"] == key and q[0] < bridges[-1]["to"]:
+            bridges[-1]["to"] = round(max(bridges[-1]["to"], q[1]), 2)
+        else:
+            bridges.append(dict(k=key, **{"from": round(q[0], 2), "to": round(q[1], 2)}, h=q[2]))
+cutter = unary_union(list(tubes.values()))
+geo = parts(Polygon(replace[1454]).difference(cutter))
+geo.sort(key=lambda p: -p.area)
+replace[1454] = list(geo[0].exterior.coords)[:-1]
+added = [[p, h, c, n] for shape, h, c, n in added for p in parts(shape.difference(cutter) if DEPT.search(n) else shape)] + [[p, 17.8, 0, "Institute of Geography wing"] for p in geo[1:]]
+# Every digitised car park, as a centre, a long axis and a size.
+parks = []
+for i, n, q in polys:
+    if re.search("parking", n, re.I) and i not in (269, 244, 243, 476):
+        c = np.array(q.minimum_rotated_rectangle.exterior.coords)
+        e1, e2 = c[1] - c[0], c[2] - c[1]
+        if np.hypot(*e1) < np.hypot(*e2):
+            e1, e2 = e2, e1
+        l, w = np.hypot(*e1), np.hypot(*e2)
+        m = q.representative_point() if q.area < 0.6 * l * w else q.centroid
+        k = min(1, q.area / (l * w) + 0.12)
+        parks.append([round(float(v), 2) for v in (m.x, m.y, e1[0] / l, e1[1] / l, l * k, w * k)] + [n])
 # Keep every wall clear of the carriageway and its kerb.
 def clear(shape, margin=0.9):
     cut = [l.buffer(HALF[e["c"]] + margin, cap_style=2, join_style=2) for _, e, l in roads if l.distance(shape) < HALF[e["c"]] + margin]
@@ -184,8 +230,11 @@ for c in courts:
             shade.append([round(x, 1), round(y, 1), round(rng.uniform(2.3, 3.4), 1)])
 out = dict(
     trees=shade,
+    corridors={k: [v for q in c for v in q] for k, c in corridors.items()},
+    bridges=bridges,
+    parks=parks,
     drop=sorted(drop),
-    replace={k: [round(float(v), 1) for q in s for v in q] if k in (1453, 1454) else ring(s, cw) for k, s in replace.items()},
+    replace={k: [round(float(v), 1) for q in s for v in q] if k == 1453 else ring(s, cw) for k, s in replace.items()},
     add=[dict(r=ring(list(p.exterior.coords)[:-1], cw), h=h, c=c, n=n) for p, h, c, n in fixed],
     narrow=narrow,
     iron=[ring(list(q.simplify(0.6).exterior.coords)[:-1], cw) for i, _, q in polys for q in getattr(q, 'geoms', [q]) if i in (483, 492)],

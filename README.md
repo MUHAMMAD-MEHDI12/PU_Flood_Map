@@ -46,7 +46,7 @@ to the same spot. Select **Places** or the circular minimap to jump to a locatio
 through the doors or use the room shortcuts, then select **Outside** to
 return to the street. The interiors, including Administration, are illustrative
 and do not represent surveyed floor plans. Other buildings are exterior models.
-Campus sounds start with the walk. The music button toggles the instrumental loop generated with OpenAI Sound.
+Campus sounds start with the walk. The music button steps through two instrumental loops, then silence: *Breeze* (generated with OpenAI Sound) and *Evening garden* (synthesised for this project).
 
 ## Places added from the campus owner's list
 
@@ -58,18 +58,22 @@ Campus sounds start with the walk. The music button toggles the instrumental loo
 - A level crossing above each underpass. The tunnel and the street above it are separate levels.
 - PU Main Library: press **E** at the door to scan a card. Reading tables, stacks, readers and staff are inside.
 - Library parking, the tree-lined road behind the library, and bike parking by Faisal Auditorium.
-- Meezan Bank ATM, the CHEP clock tower (shows Lahore time) and the low Undergraduate Centre gate.
+- Meezan Bank ATM and the low Undergraduate Centre gate.
+- Business Incubation Center: walk through the front door to the hall and the GeoScape Analytics Lab (`lab.js`).
+- Covered corridors through Geography, Geology, Physics, Mathematics, Archaeology, Arabic and Economics (`corridors.js`), on the walkways digitised in the GeoPackage.
+- IBA compound railings, entrance gate and covered parking, the auditorium lawn with its hanging chain, and the Jamia Masjid court, portal and minaret (`precinct.js`).
+- Department of Digital Media front, steel sheds on the mapped car parks, and raised tuff-tile footpaths with low railings beside the institutes.
+- Campus roads cross over both underpasses. The covered length was extended past them.
 - Cricket, hockey, football and rugby grounds beside Hostel Road, and two water tanks.
 
-Ground centres follow satellite views. The ATM, clock, gate and water tank positions come
+Ground centres follow satellite views. The ATM, gate and water tank positions come
 from the owner's description or photos and are approximate. Interiors, people, matches and
 the scoreboard are invented.
 
 ## Sound
 
-Footsteps, the bicycle and birdsong are generated in the browser. Passers-by speak
-short invented Urdu lines made with the Piper `ur_PK-fasih-medium` voice (MIT licence),
-pitched for different speakers. The speaker button mutes them.
+Quiet footsteps, the bicycle, a breeze and birdsong are generated in the browser.
+The speaker button mutes them.
 
 ## Campus signs and roadside trees
 
