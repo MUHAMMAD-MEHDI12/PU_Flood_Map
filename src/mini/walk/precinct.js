@@ -35,8 +35,10 @@ export function precinct(scene, local, { solid, sites, crowd, keepOut, trees, sh
       // Railings tie the pillars to the boundary fence.
       for (const y of [0.4, 1.7]) s.box(dark, k * 6.2, y, 0, 2.8, 0.06, 0.05); for (let j = 0; j < 13; j++) s.box(dark, k * (4.95 + j * 0.22), 1.05, 0, 0.032, 1.9, 0.032); solid.add(f, k * 6.2, 0, 2.8, 0.25);
     }
-    s.box(dark, 0, 4.15, 0, 8.4, 0.12, 0.12); s.box('#123c6b', 0, 4.68, 0, 7.6, 0.94, 0.1); for (const k of [-3.9, 3.9]) s.box(dark, k, 3.9, 0, 0.12, 0.6, 0.12);
-    for (const k of [1, -1]) s.sign('INSTITUTE OF BUSINESS ADMINISTRATION', 0, 4.68, k * 0.07, 7.3, 0.72, k > 0 ? 0 : Math.PI, { bg: '#123c6b' });
+    // No board over the gate: two blue boards on the left pillar, 1.5 m up.
+    for (const u of [-5.25, -3.35]) s.box('#f3f2ee', u, 1.75, 0.68, 0.08, 3.5, 0.08); for (const y of [1.5, 2.5, 3.46]) s.box('#f3f2ee', -4.3, y, 0.68, 1.95, 0.07, 0.08);
+    s.box('#1b57ad', -4.3, 2.98, 0.66, 1.84, 0.9, 0.05); s.sign('IBA', -4.3, 3.16, 0.7, 1.2, 0.46, 0, { bg: '#1b57ad', fg: '#ffd454' }); s.sign('Institute of Business Administration|University of the Punjab', -4.3, 2.76, 0.7, 1.74, 0.36, 0, { bg: '#1b57ad' });
+    s.box('#1b57ad', -4.3, 2, 0.66, 1.84, 0.9, 0.05); s.sign('BIC', -4.3, 2.18, 0.7, 1.2, 0.46, 0, { bg: '#1b57ad', fg: '#ffffff' }); s.sign('Business Incubation Center|University of the Punjab', -4.3, 1.78, 0.7, 1.74, 0.36, 0, { bg: '#1b57ad' });
     s.box('#f0ece0', 6.2, 1.15, -3.4, 1.7, 2.3, 1.7); s.box('#123c6b', 6.2, 2.4, -3.4, 2.1, 0.16, 2.1); s.box('#33454f', 5.34, 1.5, -3.4, 0.03, 0.8, 1); solid.add(f, 6.2, -3.4, 1.7, 1.7);
     crowd.push({ f, u: 4.6, v: -2.6, turn: Math.PI, id: 33, mode: 'guard' });
     sites.push(s.done()); keepOut.push([f, 8, 7]);
@@ -48,6 +50,11 @@ export function precinct(scene, local, { solid, sites, crowd, keepOut, trees, sh
     for (let k = 0; k < 11; k++) { const u = -14.5 + k * 2.9; p.at(0, 0); p.box('#f1eee2', u - 1.45, 0.035, 0, 0.09, 0.012, 4.8); if (k === 2 || k === 7) continue; p.at(u, 0, k % 3 ? 0 : Math.PI, 0.03); vehicle(p, 'car', paint[(k * 3) % 7], false); solid.add(q, u, 0, 1.9, 4.3); }
     p.at(0, 0); for (const k of [-15.2, -12]) p.rod('#525b60', k, 1.7, 3.6, 0.09, 3.4, 0.09); p.sign('IBA PARKING', -13.6, 3, 3.66, 3.4, 0.7, 0, { bg: '#123c6b' });
     sites.push(p.done()); keepOut.push([q, 17.5, 4.5]);
+    // The small way out through the wall, past the end of the parking.
+    const w = frame(local, 4240.6, -2217.9, 0.7, -0.714), g = site(scene, w, 150, { box: 60, rod: 4, ball: 4 }); g.at(0, 0);
+    for (const k of [-1, 1]) { g.box('#a4583f', k * 1.35, 1.35, 0, 0.5, 2.7, 0.5); g.box('#e6dfd0', k * 1.35, 2.76, 0, 0.66, 0.12, 0.66); solid.add(w, k * 1.35, 0, 0.5, 0.5); }
+    g.box(dark, 0, 2.5, 0, 2.3, 0.08, 0.08); g.at(1.1, -0.15, Math.PI - 1.35); for (const y of [0.2, 1.1, 1.95]) g.box(dark, 0.8, y, 0, 1.6, 0.06, 0.05); for (let j = 0; j <= 9; j++) g.box(dark, j * 0.178, 1.1, 0, 0.032, 2, 0.032); g.at(0, 0);
+    g.box('#c9bfaa', 0, 0.04, 0, 2, 0.05, 8); g.sign('EXIT', 0, 2.72, -0.06, 0.9, 0.3, Math.PI, { bg: '#123c6b' }); crowd.push({ f: w, u: -2.2, v: -1, turn: Math.PI, id: 39, mode: 'guard' }); sites.push(g.done()); keepOut.push([w, 3, 5]);
   }
   // ---- Faisal Auditorium lawn: hanging chain, palms, twin lamps and students.
   {

@@ -41,11 +41,11 @@ export function fitLab(scene) {
   };
   at(0, 0);
   // ---- Street front: blue panels, an orange band and dark glass to the floor.
-  const A = -22.3, B = 31, mid = (A + B) / 2, blue = '#1547a8', orange = '#f0a11f';
-  for (const [a, b] of [[A, -1.75], [1.75, B]]) { box('#202a33', (a + b) / 2, 1.75, 0.16, b - a, 3.5, 0.1); for (let u = a; u <= b; u += 1.45) box('#8d979c', u, 1.75, 0.24, 0.06, 3.5, 0.08); for (const y of [0.1, 2.5]) box('#8d979c', (a + b) / 2, y, 0.24, b - a, 0.07, 0.08); }
+  const A = -22.3, E = 16.7, B = 31, mid = (A + E) / 2, blue = '#1547a8', orange = '#f0a11f';
+  for (const [a, b] of [[A, -1.75], [1.75, E]]) { box('#202a33', (a + b) / 2, 1.75, 0.16, b - a, 3.5, 0.1); for (let u = a; u <= b; u += 1.45) box('#8d979c', u, 1.75, 0.24, 0.06, 3.5, 0.08); for (const y of [0.1, 2.5]) box('#8d979c', (a + b) / 2, y, 0.24, b - a, 0.07, 0.08); }
   box('#8d979c', 0, 2.95, 0.24, 3.5, 0.1, 0.1); box('#202a33', 0, 3.25, 0.2, 3.5, 0.55, 0.08);
-  box(orange, mid, 3.72, 0.42, B - A, 0.46, 0.7); box(blue, mid, 4.85, 0.32, B - A, 1.8, 0.5); box(orange, mid, 5.83, 0.36, B - A, 0.16, 0.62);
-  for (let u = A + 1.8; u < B; u += 1.8) box('#0f3a8c', u, 4.85, 0.575, 0.03, 1.8, 0.01);
+  box(orange, mid, 3.72, 0.42, E - A, 0.46, 0.7); box(blue, mid, 4.85, 0.32, E - A, 1.8, 0.5); box(orange, mid, 5.83, 0.36, E - A, 0.16, 0.62);
+  for (let u = A + 1.8; u < E; u += 1.8) box('#0f3a8c', u, 4.85, 0.575, 0.03, 1.8, 0.01);
   for (const u of [-7.2, 7.2]) { box(blue, u, 2.9, 0.5, 1.5, 5.8, 0.75); solid.push([u, 0.5, 0, 0]); }
   box(blue, 0, 5.5, 0.7, 8.6, 3.1, 0.7); box(orange, 0, 7.1, 0.72, 8.9, 0.16, 0.85);
   sign('BIC', 1.1, 5.75, 1.07, 5.2, 2.1, 0, { bg: '', fg: '#ffffff' });

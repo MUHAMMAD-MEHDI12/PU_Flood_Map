@@ -143,7 +143,7 @@ export function quarter(scene, local, { solid, sites, crowd, keepOut, trees, bik
     keepOut.push([f, 5, 12]); sites.push(s.done());
     const edge = [[5140.1, -1540.2], [5209.5, -1598.2], [5202.1, -1609.6], [5153.2, -1668.9], [5128.5, -1651.5], [5082.2, -1613.6], [5140.1, -1540.2]], points = [];
     edge.slice(1).forEach(([c, d], i) => { const [a, b] = edge[i], n = Math.round(Math.hypot(c - a, d - b) / 3); for (let k = 0; k < n; k++) { const p = [a + ((c - a) * k) / n, b + ((d - b) * k) / n]; points.push(Math.hypot(p[0] - 5158.6, p[1] + 1555.6) < 3.9 ? null : p); } });
-    points.push(edge[0]); runWall(points, 'iron', hostel);
+    points.push(edge[0]); runWall(points, 'hostel', hostel);
     for (let t = 4; t < 92; t += 6.6) for (const o of [-5.4, 0, 5.4]) { const x = 5130.7 - 0.62 * t + 0.785 * o, y = -1529 - 0.785 * t - 0.62 * o, [u, v] = local(x, y); if (hostel([x, y])) trees.push([u, v, 3.9 + 0.5 * Math.sin(t + o), 1300 + Math.round(t * 3 + o), 9.6 + 1.3 * Math.sin(t * 1.3 + o)]); }
   }
   // ---- Jamia Masjid: shoes, wudu and a congregation in rows.

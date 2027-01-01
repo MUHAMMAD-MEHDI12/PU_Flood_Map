@@ -16,6 +16,10 @@ import { prepareLab, fitLab } from './lab';
 import { quarter, posture } from './quarter';
 import { hostelRoad, inBoysHalls } from './hostelRoad';
 import { stc } from './stc';
+import { west } from './west';
+import { pool } from './pool';
+import { club } from './club';
+import hostelWalls from './hostelWalls.json';
 import directory from './directory.json';
 import fit from '../footprints.json';
 import { ironFences } from '../footprints';
@@ -93,6 +97,15 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       add(dark, 0, 0.34, l / 2, 0.07, 0.68, 0.07);
       for (const y of [0.14, 0.58]) add(dark, 0, y, 0, 0.035, 0.04, l);
       for (let k = 0, n = low ? 6 : 13; k < n; k++) add(dark, 0, 0.34, -l / 2 + ((k + 0.5) * l) / n, 0.022, 0.52, 0.022);
+    } else if (style === 'hostel') {
+      // Brick compound wall with plastered coping and a strip of wire.
+      add('#a4583f', 0, 1.1, 0, 0.25, 2.2, l + 0.02); add('#e2dccd', 0, 2.25, 0, 0.38, 0.12, l + 0.02); add('#c9bda6', 0, 0.2, 0, 0.3, 0.4, l + 0.02);
+      add('#a4583f', 0, 1.3, l / 2, 0.44, 2.6, 0.44); add('#e2dccd', 0, 2.65, l / 2, 0.56, 0.12, 0.56);
+      for (const y of [2.42, 2.56]) add('#5b6468', 0, y, 0, 0.02, 0.02, l);
+    } else if (style === 'high') {
+      // Tall plastered wall between the university and Shah di Khoi.
+      add('#a4583f', 0, 0.5, 0, 0.3, 1, l + 0.02); add('#cfc5b0', 0, 1.9, 0, 0.24, 1.84, l + 0.02); add('#e6dfd0', 0, 2.88, 0, 0.4, 0.14, l + 0.02); add('#bcb199', 0, 1.5, l / 2, 0.42, 3, 0.42);
+      for (const y of [3.1, 3.3]) add('#4b5356', 0, y, 0, 0.02, 0.02, l); add('#4b5356', 0, 3.15, l / 2, 0.05, 0.5, 0.05);
     } else if (style === 'low') {
       // Three-foot railings in front of the institute lawns.
       add(dark, 0, 0.5, l / 2, 0.08, 1, 0.08);
@@ -167,7 +180,11 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   // black fence in front of Hailey College.
   const line = (points, step = 3.2) => points.slice(1).flatMap(([c, d], i) => { const [a, b] = points[i], l = Math.hypot(c - a, d - b), n = Math.max(1, Math.round(l / step)); return Array.from({ length: n + (i === points.length - 2 ? 1 : 0) }, (_, k) => [a + ((c - a) * k) / n, b + ((d - b) * k) / n]); });
   const clearOf = ([x, y]) => { const [a, b] = local(x, y); return roadGap(x, y) > 0.9 && !inBuilding(x, y, 0.5) && !blockedByPassage(a, b); };
-  runWall(line([[4287.3, -2163.8], [4292, -2167.4], [4193.8, -2263.9], [4171.5, -2286]]), 'iron', clearOf);
+  runWall(line([[4287.3, -2163.8], [4292, -2167.4]]), 'iron', clearOf);
+  // Left of the IBA parking: a wall, then a small gate out to the canal road.
+  const wicket = [4240.6, -2217.9];
+  runWall(line([[4292, -2167.4], [4193.8, -2263.9]], 2.4).map((p) => (Math.hypot(p[0] - wicket[0], p[1] - wicket[1]) < 1.9 ? null : p)), 'hostel', clearOf);
+  runWall(line([[4193.8, -2263.9], [4171.5, -2286]]), 'iron', clearOf);
   runWall(line([[4321, -2131.5], [4371, -2077.2]]), 'iron', clearOf);
   runWall(line([[4273, -2105.8], [4300.5, -2079.4]]), 'iron', (p) => clearOf(p) && Math.hypot(p[0] - 4299, p[1] + 2083) > 6);
   runWall(line([[4300.6, -2139.6], [4285, -2126.5], [4274, -2114.5]]), 'iron', clearOf);
@@ -194,7 +211,8 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   // front of each institute's ground.
   const tiles = new Map(), views = directory.filter((d) => d.view && d.point).map((d) => [...d.view, ...d.point]);
   const tileKey = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
-  function footway(id, sides, style) {
+  const gateways = [[4109.5, -1964.5, 5], [4078, -1934, 5]];
+  function footway(id, sides, style, rise = 0.27) {
     const e = data.roads[id], w = e.w ?? HALF[e.c];
     for (let i = 0; i + 3 < e.p.length; i += 2) {
       const [a, b, c, d] = e.p.slice(i, i + 4), l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l, other = (s) => s.id === id && Math.abs(s.a - a) + Math.abs(s.b - b) < 0.01;
@@ -204,14 +222,14 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
           const p = at(((k + 0.5) * l) / n, w + 1.28), [x, z] = local(...p);
           if (roadGap(...p, other) < 1.5 || inBuilding(...p, 1) || tunnels.at(x, z, 8) || over.at(x, z, 5)) continue;
           const [u, v] = local(p[0] + dx, p[1] + dy), m = mat(x, z, Math.atan2(u - x, v - z)), len = l / n, ch = chunk(x, z);
-          ch.parts.push([m, k % 2 ? '#8f5f4e' : '#876a5c', 0, 0.16, 0, 1.76, 0.3, len]);
-          for (const q of [-1, 1]) ch.parts.push([m, k % 4 < 2 ? '#e9e6da' : '#2b2d2f', q * 0.94, 0.17, 0, 0.14, 0.34, len]);
-          if (!low) for (const q of [-0.44, 0, 0.44]) ch.parts.push([m, '#8a7f73', q, 0.312, 0, 0.025, 0.004, len]);
-          const key = tileKey(x, z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push([x, z, u - x, v - z, len]);
+          ch.parts.push([m, k % 2 ? '#8f5f4e' : '#876a5c', 0, rise * 0.55, 0, 1.76, rise * 1.1, len]);
+          for (const q of [-1, 1]) ch.parts.push([m, k % 4 < 2 ? '#e9e6da' : '#2b2d2f', q * 0.94, rise * 0.6, 0, 0.14, rise * 1.2, len]);
+          if (!low) for (const q of [-0.44, 0, 0.44]) ch.parts.push([m, '#8a7f73', q, rise * 1.1 + 0.012, 0, 0.025, 0.004, len]);
+          const key = tileKey(x, z); if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push([x, z, u - x, v - z, len, rise]);
         }
         for (let k = 0, m = Math.max(1, Math.round(l / 2.4)); k <= m; k++) {
           const t = (k * l) / m, p = at(t, style === 'iron' ? w + 3.4 : w + 2.85), gate = t % 34 > 15 && t % 34 < 18.5;
-          fence.push(style && !gate && corridorGap(...p) > 3.6 && (style === 'iron' || views.every((q) => dist(...p, ...q) > 2.6)) ? p : null);
+          fence.push(style && !gate && gateways.every(([x, y, r]) => Math.hypot(p[0] - x, p[1] - y) > r) && corridorGap(...p) > 3.6 && (style === 'iron' || views.every((q) => dist(...p, ...q) > 2.6)) ? p : null);
         }
         if (style) runWall(fence, style, (p) => roadGap(...p, other) > 1.6 && clearOf(p));
       }
@@ -220,19 +238,37 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   for (const id of [947, 948, 445, 628, 627, 626, 457, 458, 450]) footway(id, [-1, 1], 'low');
   // Hailey College stands on the west of its road.
   footway(813, [1]); footway(813, [-1], 'iron');
+  // Jannat Road: black fence on both sides; on the IBIT side the tuff-tile
+  // path stands a foot and a half above the road.
+  const jannat = [547, 548, 549, 550, 551, 552, 553, 554];
+  for (const id of jannat) { const p = data.roads[id].p, east = p.at(-2) > p[0]; footway(id, [east ? 1 : -1], 'iron', 0.45); footway(id, [east ? -1 : 1], 'iron'); }
+  let fifth = { rise: () => 0 };
   const step = (x, z) => {
-    let best = more.rise(x, z);
-    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, p, q, l] of tiles.get(Math.floor(x / 4) + i + ',' + (Math.floor(z / 4) + j)) || []) {
+    let best = Math.max(more.rise(x, z), fifth.rise(x, z));
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, p, q, l, h] of tiles.get(Math.floor(x / 4) + i + ',' + (Math.floor(z / 4) + j)) || []) {
       const along = Math.abs((x - a) * p + (z - b) * q), across = Math.abs((x - a) * q - (z - b) * p);
-      if (along < l / 2 + 0.06 && across < 1.2) best = Math.max(best, 0.27 * Math.min(1, (1.2 - across) / 0.3));
+      if (along < l / 2 + 0.06 && across < 1.2) best = Math.max(best, h * Math.min(1, (1.2 - across) / 0.3));
     }
     return best;
   };
   // 1e. Main gate fronts, Chemical Engineering, the Islamic Center, Hostel 1.
   more = quarter(scene, local, { solid, sites, crowd, keepOut, trees, bikes, low, runWall, hostel: ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 0.5) });
   stc(scene, local, { solid, sites, crowd, keepOut, trees, promenades, low });
+  fifth = west(scene, local, { solid, sites, crowd, keepOut, trees, runWall, low });
+  const bath = pool(scene, local, { solid, sites, crowd, keepOut, trees, low });
+  club(scene, local, { solid, sites, crowd, keepOut, trees, low });
   const clearAt = (u, v) => { const [x, z] = grounds.point(u, v), [e, n] = toGrid(x, z); return roadGap(e, n) > 1.2 && !inBuilding(e, n, 0.6); };
   const hostels = hostelRoad(scene, local, grounds.frame, { solid, sites, crowd, keepOut, bikes, low, clear: clearAt });
+  // 1e2. Every hostel stands inside its own wall, with a gate at its entrance.
+  const free = (p) => { const [x, z] = local(...p); return clearOf(p) && roadGap(...p) > 1.6 && keepOut.every(([o, w, d]) => { const [u, v] = o.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }); };
+  for (const { name, ring: r, gates } of hostelWalls) {
+    if (/Hostel No. 1 \(Q/.test(name)) continue; // walled in quarter.js
+    const points = line(ring(r), 2.6).map((p) => (gates.some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) < 3.1) ? null : p));
+    runWall(points, 'hostel', free);
+    for (const [x, y] of gates) { const near = points.filter((p) => p && Math.hypot(p[0] - x, p[1] - y) < 6.2 && free(p)).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y)).slice(0, 2); if (near.length === 2) gatePosts.push(...near); }
+  }
+  // 1e3. The wall between Shah di Khoi and the Islamic Center side.
+  runWall(line([[3620.3, -2200.6], [3631.6, -2214.2], [3664.1, -2252.5], [3692.5, -2283.7], [3735.3, -2333.8], [3744.7, -2344.4], [3756.3, -2338], [3780.6, -2321.3], [3800.6, -2307.6], [3821.6, -2308.6], [3846.3, -2289.6], [3853, -2293], [3870, -2275], [3866, -2264], [3854, -2238.5], [3873, -2214.5], [3884, -2191]], 3), 'high', clearOf);
   // 1f. Left of the Gate 1 road: a two-foot railing, a hedge too dense to walk
   // through, and tall trees on both sides of the way to the offices.
   {
@@ -261,7 +297,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       const r = ring(b.r), x = r.reduce((m, p) => m + p[0], 0) / r.length, y = r.reduce((m, p) => m + p[1], 0) / r.length;
       if (b.n || named.some((d) => contains(r, ...d.point) || Math.hypot(d.point[0] - x, d.point[1] - y) < 12)) dept.push({ r, x, y, reach: Math.max(...r.map((p) => Math.hypot(p[0] - x, p[1] - y))) });
     });
-    const done = new Set([947, 948, 445, 628, 627, 626, 457, 458, 450, 813, 353]);
+    const done = new Set([947, 948, 445, 628, 627, 626, 457, 458, 450, 813, 353, ...jannat]);
     data.roads.forEach((e, id) => {
       if (e.t || e.c <= 1 || done.has(id)) return;
       const w = e.w ?? HALF[e.c];
@@ -542,14 +578,14 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   const office = fitLab(scene);
   const fronts = facades(scene, local, { solid, trees, keepOut, sites, crowd });
   return {
-    solid, grounds, step, sacred: more.sacred, men: (x, z) => more.men(x, z) || inBoysHalls(...grounds.frame.uv(x, z)), library: fitLibrary(scene), office,
+    solid, grounds, step, sacred: more.sacred, men: (x, z) => more.men(x, z) || bath.men(x, z) || inBoysHalls(...grounds.frame.uv(x, z)), library: fitLibrary(scene), office,
     trees: [...trees, ...grounds.trees],
     // True when an existing tree can stay.
     keep: (x, z) => grounds.keep(x, z) && !step(x, z) && corridorGap(...toGrid(x, z)) > 3.3 && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
     onDeck: (x, z) => { const t = tunnels.at(x, z, 2.7); return t?.covered; },
     stream(x, z) {
       hostels.stream(x, z);
-      for (const c of chunks.values()) { const d = Math.hypot(c.x - x, c.z - z); c.group.visible = d < (low ? 380 : 620); c.near.visible = d < (low ? 190 : 290); }
+      for (const c of chunks.values()) { const d = Math.hypot(c.x - x, c.z - z); c.group.visible = d < (low ? 440 : 680); c.near.visible = d < (low ? 230 : 330); }
       for (const s of sites) s.near(x, z);
       grounds.stream(x, z);
     },
@@ -561,11 +597,12 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
         if (Math.hypot(a - x, b - z) > 60 || Math.hypot(a - x, b - z) < 0.6) continue;
         p.place(a, b, c.f.angle + c.turn, 0.06 + (c.y || 0) + step(a, b));
         p.bare = more.sacred(a, b) && c.mode !== 'unlace';
-        student(p, (more.men(a, b) || inBoysHalls(...grounds.frame.uv(a, b))) ? man(c.id) : c.id, t * (c.rate || 0.9) + c.id, 0, c.pray === undefined ? c.mode : posture(t - c.pray));
+        student(p, (more.men(a, b) || bath.men(a, b) || inBoysHalls(...grounds.frame.uv(a, b))) ? man(c.id) : c.id, t * (c.rate || 0.9) + c.id, 0, c.pray === undefined ? c.mode : posture(t - c.pray));
         p.bare = false;
       }
       fronts.draw(p, t, x, z);
       more.draw(p, x, z);
+      bath.draw(p, t, x, z);
       grounds.draw(p, t, x, z);
     },
   };

@@ -15,6 +15,19 @@ export const FRONTS = {
   stc: [4969.8, -1714.8, 0.7934, -0.6085, 192],
   undergrad: [4795.05, -1172.3, -0.774, 0.634, 0],
   bic: [4116.2, -2208.9, 0.69, -0.72, 54],
+  lab: [4132.6, -2181.2, 0.71, 0.7, 17],
+  ias: [4071.95, -2031.25, 0.68, 0.74, 44.9],
+  ubl: [4025.1, -1836.6, -0.695, -0.719, 17.3],
+  zoo: [3965.6, -1800.9, -0.675, -0.737, 25.8],
+  ieee: [3751, -1853, 0.784, -0.62, 40],
+  iscs: [3661, -1954.7, 0.744, -0.668, 9.1],
+  dev: [3645.95, -1962.35, 0.782, -0.623, 21.3],
+  crim: [3643.85, -1982.25, 0.738, -0.674, 9.3],
+  population: [3621.9, -2002.9, 0.793, -0.61, 9.8],
+  chief: [3699.2, -2016.4, -0.77, 0.638, 42],
+  cimr: [3520.35, -2129.85, 0.693, -0.72, 9],
+  polymer: [3467, -2301.8, -0.766, 0.643, 40],
+  ibit: [4152.85, -1919.85, -0.665, -0.747, 9],
 };
 // Walls that a modelled front covers, so no ordinary windows show through.
 export function covered(a, b) {
@@ -208,7 +221,7 @@ export function facades(scene, local, { solid, trees, keepOut, sites, crowd }) {
   // ---- College of Earth & Environmental Sciences on its mapped footprint.
   {
     const [s, f, W] = open('cees', { box: 1400, rod: 120, ball: 300 });
-    const clay = '#a5513c', cream = '#e6dfcd', n = 9, b = W / n, H = 7.8;
+    const clay = '#c7b196', cream = '#ddd0bb', n = 9, b = W / n, H = 7.8;
     for (let i = 0; i < n; i++) {
       const u = -W / 2 + b * (i + 0.5), door = i === 4;
       s.box(clay, u, H / 2, 0.3, b, H, 0.3);
@@ -219,8 +232,8 @@ export function facades(scene, local, { solid, trees, keepOut, sites, crowd }) {
     for (const y of [3.85, H]) s.box(cream, 0, y, 0.7, W + 0.3, 0.34, 1.1);
     s.box('#1f2d33', 0, 1.6, 0.5, 3.2, 3.1, 0.1); for (const k of [-0.8, 0.8]) glass(s, k, 1.6, 0.58, 1.5, 3, 2, 3);
     s.box(cream, 0, 3.75, 3, 8, 0.4, 4.6); for (const k of [-3.5, 3.5]) { s.box(cream, k, 1.8, 4.9, 0.5, 3.6, 0.5); solid.add(f, k, 4.9, 0.5, 0.5); }
-    s.sign('COLLEGE OF EARTH &|ENVIRONMENTAL SCIENCES', 0, 4.75, 5.34, 8.6, 1.5, 0, { bg: '#1b5c44' });
-    s.box('#1b5c44', 0, 4.75, 5.2, 8.8, 1.64, 0.2);
+    s.sign('COLLEGE OF EARTH &|ENVIRONMENTAL SCIENCES', 0, 4.75, 5.34, 8.6, 1.5, 0, { bg: '#22403f' });
+    s.box('#22403f', 0, 4.75, 5.2, 8.8, 1.64, 0.2);
     s.box('#c9bfaa', 0, 0.05, 14, 5, 0.08, 24); for (let v = 3; v < 26; v += 1.2) s.box('#b3a993', 0, 0.095, v, 5, 0.006, 0.03);
     // Solar panels on the roof, as on the satellite view.
     for (let r = 0; r < 3; r++) for (let i = 0; i < 16; i++) { if (i === 7 || i === 8) continue; s.box('#1b2c4a', -W / 2 + 2.4 + i * 2.35, H + 0.8, -2.6 - r * 3.4, 2.2, 0.06, 1.9, 0.35); s.box('#9aa0a4', -W / 2 + 2.4 + i * 2.35, H + 0.4, -3 - r * 3.4, 0.07, 0.8, 0.07); }

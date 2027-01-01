@@ -105,7 +105,7 @@ export class Mini {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 0); // the sky (colour, moon, stars) is drawn by the page behind the canvas
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.25));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 1.75));
     this.renderer.setSize(el.clientWidth, el.clientHeight);
     this.renderer.shadowMap.enabled = !lowPower;
     this.renderer.shadowMap.autoUpdate = false; // redrawn only when the view moves (see loop)

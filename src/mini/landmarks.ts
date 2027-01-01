@@ -1,3 +1,4 @@
+import { tall } from './footprints';
 import { halls as hallPlans, hostelGate } from './halls';
 import { avenue, departments, doorway } from './academic';
 import * as T from 'three';
@@ -130,6 +131,7 @@ export function bungalow(b: SceneData['buildings'][number], id: number) {
 }
 export function styleBuilding(b: SceneData['buildings'][number], id: number) {
   if (id === 1453) return { ...b, h: 9.06 };
+  if (tall[id] && id !== 1378) return b;
   if (market(id)) return { ...b, h: 4.3 };
   if (bungalow(b, id)) return { ...b, h: 3.7, c: id % 3 === 1 ? 1 : 0 };
   if (heights[id]) return { ...b, h: heights[id], c: 1 };
@@ -1290,7 +1292,7 @@ export function architecture(
     door(0, 0.39);
     box(cream, 0, h - 0.23, z / 2, w, 0.49, z + 0.4);
     if (space) {
-      label('INSTITUTE|OF|SPACE SCIENCE', 0, h - 0.37, z + 0.4, w - 1.1, 2.65, '#103e8c', '#e9cb85');
+      label('DEPARTMENT|OF|SPACE SCIENCE', 0, h - 0.37, z + 0.4, w - 1.1, 2.65, '#103e8c', '#e9cb85');
     } else {
       box(cream, 0, 3.88, z / 2, w, 0.58, z + 0.57);
       box(cream, 0, 3.89, z, w, 1.15, 0.75);

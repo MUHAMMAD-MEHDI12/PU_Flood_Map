@@ -52,7 +52,7 @@ export function board(text, w, h, { bg = '#12385f', fg = '#ffffff', font = 'Aria
     g.fillText(row, el.width / 2, el.height * (0.52 + (i - (rows.length - 1) / 2) / rows.length * 0.88), el.width * 0.92);
   });
   const map = new T.CanvasTexture(el);
-  map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+  map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
   return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: !bg }));
 }
 // One culled group of static pieces. Call done() once its parts are placed.

@@ -17,7 +17,7 @@ export function life(scene, data, world, low) {
   let acc = 0;
   // Extra traffic along the entrance road, aligned with the two left-hand lanes.
   const arrivals = [
-    { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#1555a8', v: 5.3 },
+    { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#2c5a40', v: 5.3 },
     { z: -12, s: -1, lane: -2.04, type: 'rickshaw', c: '#39a87c', v: 4.7 },
     { z: -58, s: -1, lane: -2.04, type: 'moto', c: '#dc664e', v: 6 },
   ];

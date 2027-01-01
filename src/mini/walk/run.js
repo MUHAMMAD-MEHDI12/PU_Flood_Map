@@ -18,7 +18,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     scene = new T.Scene(),
     cam = new T.PerspectiveCamera(59, 1, 0.18, Math.hypot(2 * mini.cx, 2 * mini.cz) + 100);
   const camera = walkCamera(mini, canvas, cam, marker);
-  const gl = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
+  const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.toneMapping = T.ACESFilmicToneMapping;
   gl.toneMappingExposure = 1.06;
   gl.shadowMap.enabled = !low;
@@ -69,7 +69,9 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     frame = 0,
     raf = 0,
     prev = '',
-    quality = Math.min(devicePixelRatio, low ? 1 : 1.45);
+    sharpest = Math.min(devicePixelRatio, low ? 2 : 2), // Sharp by default, eased only if the device is slow.
+    quality = Math.min(sharpest, low ? 1.75 : 2),
+    side = 1;
   let n = 0,
     elapsed = 0,
     steeringForward = false;
@@ -151,7 +153,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    gl.setPixelRatio(Math.min(quality, Math.sqrt(2200000 / (w * h))));
+    gl.setPixelRatio(Math.min(quality, Math.sqrt((low ? 2600000 : 4200000) / (w * h))));
     gl.setSize(w, h, false);
     cam.aspect = w / h;
     cam.fov = cam.aspect < 1 ? 76 : 59;
@@ -280,6 +282,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     if (ok) {
       if(item.bridge){
         ride=false;
+        world.board(x,z);
         pitch=.21;
         framing=null;
       }
@@ -449,8 +452,9 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
   const ctx = map.getContext('2d');
   function miniMap() {
     const g = ctx,
-      w = map.width / 2,
+      w = 152,
       scale = w / 73;
+    g.setTransform(map.width / 304, 0, 0, map.width / 304, 0, 0);
     g.fillStyle = '#bbd696';
     g.fillRect(0, 0, w * 2, w * 2);
     g.save();
@@ -537,6 +541,25 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
     g.font = 'bold 23px sans-serif';
     g.fillText('N', w + (w - 21) * Math.sin(yaw + bearing), w + 8 - (w - 21) * Math.cos(yaw + bearing));
   }
+  // One small step that slides along walls at any angle, goes round posts and
+  // kerb ends, and frees a visitor who has ended up inside something.
+  function advance(dx, dz) {
+    const free = (a, b) => !world.blocked(a, b);
+    if (free(x + dx, z + dz)) { x += dx; z += dz; return; }
+    if (!free(x, z)) {
+      for (let r = 0.3; r < 6; r += 0.3) for (let j = 0; j < 16; j++) {
+        const a = x + r * Math.cos(j * 0.3927), b = z + r * Math.sin(j * 0.3927);
+        if (free(a, b)) { x = a; z = b; return; }
+      }
+    }
+    const l = Math.hypot(dx, dz) || 1, u = dx / l, v = dz / l;
+    for (const a of [0.3, 0.6, 0.9, 1.2]) for (const s of [side, -side]) {
+      const c = Math.cos(a), q = Math.sin(a) * s, p = (u * c - v * q) * l * c, r = (v * c + u * q) * l * c;
+      if (free(x + p, z + r)) { x += p; z += r; side = s; return; }
+    }
+    for (const o of [0.35, 0.7, 1.1]) for (const s of [side, -side])
+      if (free(x - v * o * s + u * 0.4, z + u * o * s + v * 0.4) && free(x - v * l * s, z + u * l * s)) { x -= v * l * s; z += u * l * s; side = s; return; }
+  }
   function tick(stamp) {
     raf = requestAnimationFrame(tick);
     const delta = Math.max(0, (stamp - last) / 1000),
@@ -553,9 +576,12 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
       n++;
       elapsed += delta;
     }
-    if (n === 50) {
-      if (elapsed > 1.91 && quality > 0.72) {
-        quality = Math.max(0.72, quality * 0.8);
+    if (n === 50 || elapsed > 3) {
+      if (elapsed / n > 0.04 && quality > 1) {
+        sharpest = quality = Math.max(1, quality * 0.86);
+        resize();
+      } else if (elapsed / n < 0.02 && quality < sharpest) {
+        quality = Math.min(sharpest, quality * 1.12);
         resize();
       }
       n = elapsed = 0;
@@ -617,15 +643,17 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
         oldZ = z;
       for (let j = 0; j < steps; j++) {
         world.follow(x, z);
-        if (!world.blocked(x + (vx * dt) / steps, z)) x += (vx * dt) / steps;
-        if (!world.blocked(x, z + (vz * dt) / steps)) z += (vz * dt) / steps;
+        advance((vx * dt) / steps, (vz * dt) / steps);
       }
       travelled = Math.hypot(oldX - x, oldZ - z);
       if (travelled < 0.0001) {
         path = [];
         vx = vz = 0;
       } else {
-        if (!cycling || path.length) heading = Math.atan2(oldX - x, oldZ - z);
+        const went = Math.atan2(oldX - x, oldZ - z);
+        if (!cycling || path.length) heading = went;
+        // A bicycle brushing a wall turns along it instead of pushing at it.
+        else if (f > 0 && travelled < vel * dt * 0.97) heading = face += wrap(went - face) * Math.min(1, dt * 4);
         if ((moving || path.length) && !drag) follow = true;
         if (cycling) distanceRidden += travelled * (f < 0 && !path.length ? -1 : 1);
         phase += Math.min(dt * 15, (travelled * Math.PI) / 0.64);

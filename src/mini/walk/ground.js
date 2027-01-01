@@ -766,15 +766,21 @@ export function campus(scene, data, lp, clearance) {
   const gate = { open: 1 };
   // The covered length has two floors. Remember which one the visitor is on.
   let under = false;
+  // Likewise a footbridge: only someone who joined it at the foot of its
+  // stairs is on it. Everyone else walks or rides below, on the canal road.
+  let up = false;
   function follow(x, z) {
+    const o = over.at(x, z, 1.85);
+    if (!o) up = false;
+    else if (o.floor < 0.75) up = true;
     const t = tunnels.at(x, z, 5.2);
     if (!t) under = false;
     else if (!t.covered) under = true;
   }
-  const level = (x, z, width) => over.at(x, z, width) ?? (under ? tunnels.at(x, z, width) : undefined);
+  const level = (x, z, width) => (up ? over.at(x, z, width) : undefined) ?? (under ? tunnels.at(x, z, width) : undefined);
   function blocked(x, z, cam = false) {
     const deck = over.at(x,z,1.85);
-    if(deck && deck.floor>.12) return deck.side>1.29;
+    if (deck && deck.floor > 0.12 && (up || deck.floor < 2.2)) return deck.side > 1.29;
     // Down in the underpass only its own walls matter, not what stands above.
     if (under && !cam) { const below = tunnels.at(x, z, 5.85); if (below) return Math.abs(below.side) > 4.92; }
     if (buses.blocked(x, z)) return true;
@@ -871,7 +877,8 @@ export function campus(scene, data, lp, clearance) {
     extras,
     follow,
     level,
-    surface: () => (under = false),
+    surface: () => (under = up = false),
+    board: (x, z) => (up = !!over.at(x, z, 1.85)),
     heard: [],
     buses,
     passage,

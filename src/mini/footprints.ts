@@ -4,10 +4,18 @@ import fit from './footprints.json';
 
 // Corrections from the owner's GeoPackages (scripts/apply_footprints.py):
 // courtyards, thin teaching wings, cleared car parks and clear carriageways.
-const gone = new Set<number>(fit.drop);
+const gone = new Set<number>([...fit.drop,
+  591, 646, // sheds in front of Administrative Sciences and Polymer Engineering
+  1511, 1512, // the pool block and stand, modelled in walk/pool.js
+  446, 460, 461, 465, 1090, 1180, 1181, 1328, 1334, 1345]); // the club's street front, in walk/club.js
+// Storey heights read from the owner's photographs (metres).
+export const tall: Record<number, number> = { 1378: 7.2, 586: 5.4, 505: 7.4, 443: 4, 464: 4 };
+const named: [RegExp, number][] = [[/Administrative/, 7.6], [/English/, 4.8], [/Social & Cult|Criminology|Sociology/, 7.8], [/Mountain/, 6], [/Polymer/, 5.2], [/Energy/, 12.8]];
 const outlines = fit.replace as Record<string, number[]>;
-export const fitBuilding = (b: SceneData['buildings'][number], id: number) => ({ ...b, h: id === 1378 ? 7.2 : b.h, r: outlines[id] ?? b.r, gone: gone.has(id) });
-export const fittedBuildings = fit.add.map(({ r, h, c, n }) => ({ r, c, n, h: STYLE.test(n) ? h : Math.min(3, Math.max(1, Math.round(h / 3.6))) * 3.6 }));
+export const fitBuilding = (b: SceneData['buildings'][number], id: number) => ({ ...b, h: tall[id] ?? b.h, c: id === 505 ? 1 : b.c, r: outlines[id] ?? b.r, gone: gone.has(id) });
+// Opened in 2023, after the mapping: the position is an estimate.
+const fresh = [{ r: [3763.4, -1837.3, 3738.6, -1868.7, 3721.4, -1855, 3746.2, -1823.7], h: 12.8, c: 2, n: 'Institute of Energy & Environmental Engineering' }];
+export const fittedBuildings = [...fit.add, ...fresh].map(({ r, h, c, n }) => ({ r, c: /English|Social & Cult|Criminology|Sociology/.test(n) ? 1 : c, n, h: named.find(([k]) => k.test(n))?.[1] ?? (STYLE.test(n) ? h : Math.min(3, Math.max(1, Math.round(h / 3.6))) * 3.6) }));
 export const courtyardTrees = fit.trees as [number, number, number][];
 export const ironFences = fit.iron;
 

@@ -162,3 +162,10 @@ unnamed polygon at 1367 is a tentative match for Biochemistry from the photos
 and PU guide map. The existing Main Cafeteria stays by HBL. The separate
 Student Teacher Centre café point requires verification. Mosque elevations,
 building interiors, planting and sign placements are illustrative.
+
+## Fifth review (January 2027)
+
+- `src/mini/walk/west.js`: IBIT, Administrative Sciences, UBL, Zoological Museum, Energy & Environmental Engineering, Social & Cultural Studies, Chief Engineer, CIMR, Polymer & Textile, Botanical Garden gate, canal-road gate and the GSAL end of the incubation centre, from the owner's photographs.
+- `src/mini/walk/pool.js` and `club.js`: the walled swimming pool and the University Club.
+- `scripts/hostel_walls.py` draws a wall and gate round every hostel (`hostelWalls.json`).
+- Estimated positions are marked "≈" in Places: Energy & Environmental Engineering, Chief Engineer and Population Studies.

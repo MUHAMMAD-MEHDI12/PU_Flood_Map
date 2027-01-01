@@ -260,7 +260,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
         aria-label="Campus locations"
         onClick={openMap}
       >
-        <canvas ref={map} width="304" height="304" />
+        <canvas ref={map} width="608" height="608" />
       </button>
       <div className="walk-dock">
         {stops.map(([name], i) => (
