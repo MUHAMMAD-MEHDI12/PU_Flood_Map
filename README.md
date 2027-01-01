@@ -68,6 +68,7 @@ Campus sounds start with the walk. The music button steps through two instrument
 - Jamia Masjid: shoes come off at the gate, riding stops there, and men make wudu and pray in rows.
 - The university crest in the underpasses and on gates comes from an image supplied by the campus owner.
 - Hostel Road, its avenue, zone signs and the gate of Halls 3, 4, 7 and 8 (`hostelRoad.js`), and the 815 m jogging track, hedge, covered stand and painted terrace at the sports grounds (`sports.js`), follow the owner's photographs of 1 January 2027. Distances along the track are estimates.
+- STC shopping centre (`stc.js`): the 190 m covered walk, paved entrance, shops and seating opposite Boys Hostel 1. Shop names are illustrative.
 - Campus roads cross over both underpasses. The covered length was extended past them.
 - Cricket, hockey, football and rugby grounds beside Hostel Road, and two water tanks.
 

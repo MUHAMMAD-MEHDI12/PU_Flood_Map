@@ -173,6 +173,13 @@ ICET, IA, IN = (4754.8, -1356.1), (0.769, -0.639), (-0.639, -0.769)
 yard = Polygon([(ICET[0] + IA[0] * u + IN[0] * v, ICET[1] + IA[1] * u + IN[1] * v) for u, v in ((-56, 6), (53, 6), (53, -12.5), (-56, -12.5))])
 added = [[p, h, c, n] for shape, h, c, n in added for p in parts(shape.difference(yard) if "Chemical Eng" in n else shape)]
 hostel = next(q for i, n, q in polys if i == 761)
+# STC: open the covered walk (6.2 m) along the south-east side of the block.
+# Only two corners move, so the wall numbers used by the shop fronts stay valid.
+stc = scene["buildings"][1510]["r"]
+stc = list(zip(stc[::2], stc[1::2]))
+for i in (2, 3):
+    stc[i] = (round(stc[i][0] - 0.7934 * 6.2, 2), round(stc[i][1] + 0.6085 * 6.2, 2))
+replace[1510] = stc
 # Every digitised car park, as a centre, a long axis and a size.
 parks = []
 for i, n, q in polys:
@@ -242,7 +249,7 @@ out = dict(
     parks=parks,
     hostel=[round(float(v), 1) for q in hostel.simplify(0.5).exterior.coords for v in q],
     drop=sorted(drop),
-    replace={k: [round(float(v), 1) for q in s for v in q] if k == 1453 else ring(s, cw) for k, s in replace.items()},
+    replace={k: [round(float(v), 1) for q in s for v in q] if k in (1453, 1510) else ring(s, cw) for k, s in replace.items()},
     add=[dict(r=ring(list(p.exterior.coords)[:-1], cw), h=h, c=c, n=n) for p, h, c, n in fixed],
     narrow=narrow,
     iron=[ring(list(q.simplify(0.6).exterior.coords)[:-1], cw) for i, _, q in polys for q in getattr(q, 'geoms', [q]) if i in (483, 492)],

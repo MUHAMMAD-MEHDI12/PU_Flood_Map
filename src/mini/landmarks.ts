@@ -1376,7 +1376,8 @@ export function architecture(
 
   // Shopping Center (OSM 526689373) and Shopping Market (4451509809)
   // occupy different sides of the same multipart block. Shop order is illustrative.
-  for (const wallId of [13, 22, 16]) {
+  // The covered walk on the other side is in walk/stc.js.
+  for (const wallId of [13, 22]) {
     const s = shop(1510),
       { box, label, path, walkers, finish } = s;
     const w = s.wall(wallId);

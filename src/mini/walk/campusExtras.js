@@ -15,6 +15,7 @@ import { precinct } from './precinct';
 import { prepareLab, fitLab } from './lab';
 import { quarter, posture } from './quarter';
 import { hostelRoad, inBoysHalls } from './hostelRoad';
+import { stc } from './stc';
 import directory from './directory.json';
 import fit from '../footprints.json';
 import { ironFences } from '../footprints';
@@ -229,6 +230,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   };
   // 1e. Main gate fronts, Chemical Engineering, the Islamic Center, Hostel 1.
   more = quarter(scene, local, { solid, sites, crowd, keepOut, trees, bikes, low, runWall, hostel: ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 0.5) });
+  stc(scene, local, { solid, sites, crowd, keepOut, trees, promenades, low });
   const clearAt = (u, v) => { const [x, z] = grounds.point(u, v), [e, n] = toGrid(x, z); return roadGap(e, n) > 1.2 && !inBuilding(e, n, 0.6); };
   const hostels = hostelRoad(scene, local, grounds.frame, { solid, sites, crowd, keepOut, bikes, low, clear: clearAt });
   // 1f. Left of the Gate 1 road: a two-foot railing, a hedge too dense to walk
