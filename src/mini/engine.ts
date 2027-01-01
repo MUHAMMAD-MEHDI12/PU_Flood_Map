@@ -1,5 +1,6 @@
 import { inscription } from './inscription';
 import { medianTrees } from './academic';
+import { additionalBuildings, allowTree, footprint, gateOffset, clearOfBridge, groundOverlay, footbridges } from './survey';
 import { architecture, openView, styleBuilding } from './landmarks';
 import { addFacadeSigns, clearOfSigns } from './facadeSigns';
 import { RoadClearance } from './roadClearance';
@@ -75,9 +76,9 @@ export class Mini {
   constructor(el: HTMLElement, data: SceneData, heightImg: HTMLImageElement, groundTex: THREE.Texture, lowPower: boolean) {
     this.el = el;
     this.clearance = new RoadClearance(data.roads, HALF);
-    const trees = data.trees.filter(([x, y, r]) => this.clearance.clear(x, y) && clearOfSigns(x, y, r) && openView(x, y, r));
+    const trees = data.trees.filter(([x, y, r]) => allowTree(x,y) && clearOfBridge(x,y,r) && this.clearance.clear(x, y) && clearOfSigns(x, y, r) && openView(x, y, r));
     medianTrees.forEach(([x, y], i) => trees.push([x, y, 4.2 + (i % 3) * .32, 6, 15.7 + (i % 4), i % 3]));
-    this.data = { ...data, buildings: data.buildings.map(styleBuilding), trees };
+    this.data = { ...data, pu: footprint, buildings: data.buildings.map(styleBuilding).concat(additionalBuildings), trees };
     this.options.lowPower = lowPower;
     const { nx, ny, dx } = data.grid;
     this.cx = (nx * dx) / 2;
@@ -142,7 +143,9 @@ export class Mini {
     this.sun.shadow.normalBias = 0.6;
     this.scene.add(this.sun, this.sun.target);
 
+    groundOverlay(groundTex,this.cx*2,this.cz*2);
     this.buildGround(groundTex);
+    footbridges(this.scene,this.w.bind(this),this.H.bind(this));
     this.buildBase();
     this.buildWater();
     this.buildBuildings();
@@ -303,7 +306,7 @@ export class Mini {
       const x = 4810 + Math.sin(bearing) * z, y = -578.77 - Math.cos(bearing) * z;
       return new THREE.Matrix4().makeRotationY(bearing).setPosition(this.w(x, y, this.H(x, y)));
     };
-    const gate = frame(0), island = frame(-62), stone = '#f1efe6', blue = '#125185';
+    const gate = frame(gateOffset), island = frame(gateOffset-62), stone = '#f1efe6', blue = '#125185';
     for (const s of [-1, 1]) {
       detail.part(gate, stone, s * 8.18, 3, 0, 1.78, 6.4, 1.61);
       detail.part(gate, blue, s * 15, 1.8, 0, 12, 4, .94);

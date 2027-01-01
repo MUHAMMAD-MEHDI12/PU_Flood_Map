@@ -101,7 +101,7 @@ export function transport(scene, local) {
   };
   const fleet = [],
     bay = coach(scene);
-  const [x, z, yaw] = point(4336.7, -2174.4, -0.677, -0.736);
+  const [x, z, yaw] = point(4347.53, -2162.62, -0.677, -0.736);
   bay.position.set(x, 0.084, z);
   bay.rotation.y = yaw;
   const pad = new T.Mesh(new T.BoxGeometry(6.9, 0.08, 17.2), new T.MeshLambertMaterial({ color: '#777b76' }));

@@ -1,3 +1,4 @@
+import {footbridges, paving, gateOffset} from '../survey';
 import { halls, hallFrame, hostelGate } from '../halls';
 import { transport } from './transport';
 import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
@@ -96,7 +97,17 @@ export function campus(scene, data, lp, clearance) {
       const dir = new T.Vector3(1, 0, 0).transformDirection(m);
       return { start, dir, width, covered };
     });
-  const passage = crossings(scene, data, local);
+  const tunnels = crossings(scene, data, local);
+  function projectPoint(e,n,h){
+    const [u,v]=local(e,n);
+    return new T.Vector3(u,h,v);
+  }
+  paving(scene,projectPoint,tunnels.cut);
+  const over = footbridges(scene,projectPoint);
+  const passage={
+    ...tunnels, bridges:over.bridges,
+    at:(x,z,width)=>over.at(x,z,width) ?? tunnels.at(x,z,width)
+  };
   const roads = [];
   for (const e of data.roads) {
     if (e.t) continue;
@@ -149,7 +160,7 @@ export function campus(scene, data, lp, clearance) {
     .map(([x, y, r], i) => [...local(x, y), Math.min(r, 5), i, i >= medianStart ? 11.2 + (i % 3) * 0.6 : 0])
     .filter(
       ([x, z]) =>
-        !(Math.abs(x) < 9 && z > -119 && z < 15) &&
+        !(Math.abs(x) < 9 && z > -119 && z < gateOffset+20) &&
         !passage.at(x, z, 6) &&
         !inside(x, z) &&
         !rooms.some((r) => {
@@ -625,6 +636,8 @@ export function campus(scene, data, lp, clearance) {
   }
   const gate = { open: 1 };
   function blocked(x, z, cam = false) {
+    const deck = over.at(x,z,1.85);
+    if(deck && deck.floor>.12) return deck.side>1.29;
     if (buses.blocked(x, z)) return true;
     const across = Math.abs((x - gx) * gateZ - (z - gz) * gateX),
       ahead = (x - gx) * gateX + (z - gz) * gateZ;
@@ -656,17 +669,18 @@ export function campus(scene, data, lp, clearance) {
         if (p > -16 && p < -10 && Math.abs(q + hall.court - 4.79) < 1.1) return true;
       }
     }
-    const crossing = passage.at(x, z, 5.85);
+    const crossing = tunnels.at(x, z, 5.85);
     if (crossing) return Math.abs(crossing.side) > 4.92;
-    if (!cam && z > -3.25 && z < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
+    const gateZLocal=z-gateOffset;
+    if (!cam && gateZLocal > -3.25 && gateZLocal < 0.4 && Math.abs(x) < 6.34 && gate.open < 0.92) {
       const a = (gate.open * Math.PI) / 2;
       for (const hinge of [-6.34, 0, 6.34]) {
         const dx = Math.abs(x - hinge);
-        if (dx * Math.cos(a) - z * Math.sin(a) < 3.38 && Math.abs(dx * Math.sin(a) + z * Math.cos(a)) < 0.28)
+        if (dx * Math.cos(a) - gateZLocal * Math.sin(a) < 3.38 && Math.abs(dx * Math.sin(a) + gateZLocal * Math.cos(a)) < 0.28)
           return true;
       }
     }
-    if (!contains(boundary, x, z)) return true;
+    if (!contains(boundary, x, z) && !(Math.abs(x)<8 && z>0 && z<gateOffset+21)) return true;
     const school = classroomAt(x, z);
     if (school) return schoolCollision(school, x, z, cam);
     if (

@@ -1,3 +1,4 @@
+import {gateOffset} from '../survey';
 import directory from './directory.json';
 import { classroomAt, teaching } from './teaching';
 import { views } from '../landmarks';
@@ -95,7 +96,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     let nearest = '',
       best = 29;
     for (const [name, a, b, u, v] of lookouts) {
-      if (name === 'Gate 1 · Inside' && z >= 0) continue;
+      if (name === 'Gate 1 · Inside' && z >= gateOffset) continue;
       const entrance = Math.hypot(x - u, z - v),
         spawn = Math.hypot(x - a, z - b);
       const d = spawn < 6 ? spawn : entrance;
@@ -109,7 +110,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
   const area = () =>
     roomAt(x, z)?.name ||
     active() ||
-    (world.passage.at(x, z) ? 'PU underpass' : nearby()) ||
+    (world.passage.at(x,z)?.bridge || (world.passage.at(x, z) ? 'PU underpass' : nearby())) ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
 
@@ -117,6 +118,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const location = area(),
       school = teaching.find((r) => r.name === location);
     const state = {
+      bridge:world.passage.at(x,z)?.bridge,
       academic: !!school,
       dining: location === 'Main Cafeteria',
       section: school && inside(x, z) ? (school.uv(x, z)[0] > 5.48 ? 'Office' : 'Classroom') : '',
@@ -219,7 +221,10 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
                       : ['Faisal Auditorium', 'Education & Research'].includes(focus[0])
                         ? -0.041
                         : 0.038;
-        if (focus?.[0] === 'Gate 1 · Inside') {
+        if (focus?.[0] === 'PU Main Library') {
+          pitch=-.104;
+          framing=[x,z,1.18,19,21];
+        } else if (focus?.[0] === 'Gate 1 · Inside') {
           pitch = -0.136;
           framing = [x, z, 1.36, 19, 22];
         } else if (/Hall (3|4|7|8|9|11)$/.test(focus?.[0])) {
@@ -262,6 +267,11 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
             ...local(...(item.post || item.point)),
           ]);
     if (ok) {
+      if(item.bridge){
+        ride=false;
+        pitch=.21;
+        framing=null;
+      }
       if (item.group === 'Mosques' && i < 0) {
         pitch = -0.068;
         framing = [x, z, 1.14];
@@ -463,6 +473,12 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       g.fillStyle = '#629252';
       g.fill();
     }
+    for (const b of world.passage.bridges) {
+      g.beginPath();
+      for(const p of b.points)g.lineTo(p.x,p.z);
+      g.strokeStyle='#193c43';g.lineWidth=5;g.stroke();
+      g.strokeStyle='#ffd472';g.lineWidth=3;g.stroke();
+    }
     for (const d of mapped) {
       const [u, v] = d.center;
       if (Math.abs(u - x) > 103 || Math.abs(v - z) > 103) continue;
@@ -478,7 +494,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       g.stroke();
     }
     g.fillStyle = '#1a4569';
-    g.fillRect(-9, -1, 18, 2);
+    g.fillRect(-9, gateOffset-1, 18, 2);
     for (const [, a, b] of stops) {
       g.beginPath();
       g.arc(a, b, 2.9, 0, 7);
@@ -644,8 +660,9 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     const armYaw = yaw - offset * (cam.aspect < 1 ? 0.185 : 0.38);
     const dx = Math.sin(armYaw) * Math.cos(angle),
       dz = Math.cos(armYaw) * Math.cos(angle);
+    const pathLevel = world.passage.at(x, z);
     let range = d;
-    for (let s = 0.24; s <= d && angle < 1.12; s += 0.235)
+    for (let s = 0.24; !pathLevel?.bridge && s <= d && angle < 1.12; s += 0.235)
       if (world.blocked(x + dx * s, z + dz * s, true)) {
         range = Math.max(0, s - 0.35);
         break;
@@ -658,8 +675,8 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
       clamp(height + range * Math.sin(angle), 0.54, indoor ? (classroomAt(x, z) ? 3.48 : 3.66) : 52),
       z + range * dz,
     );
-    const pathLevel = world.passage.at(x, z);
-    if (pathLevel && !camera.high) {
+    if(pathLevel?.bridge && !camera.high) cam.position.y += pathLevel.floor + (view===0 ? .38 : 0);
+    else if (pathLevel && !camera.high) {
       const eyeLevel = world.passage.at(cam.position.x, cam.position.z, 6);
       const floor = eyeLevel?.floor ?? 0;
       cam.position.y += floor;
@@ -705,6 +722,25 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling) {
     action,
     visitRoom,
     visitMapped,
+    crossBridge(){
+      const level=world.passage.at(x,z);
+      const crossing=world.passage.bridges.find(b=>b.id===level?.id);
+      if(!crossing)return;
+      const {points,spans}=crossing;
+      let best=Infinity,index=0;
+      spans.forEach(({a,dx,dz,len},i)=>{
+        const t=clamp((x-a.x)*dx+(z-a.z)*dz,0,len);
+        const distance=Math.hypot(x-a.x-t*dx,z-a.z-t*dz);
+        if(distance<best){best=distance;index=i}
+      });
+      const towardHostels=Math.hypot(x-points[0].x,z-points[0].z)<Math.hypot(x-points.at(-1).x,z-points.at(-1).z);
+      const route=towardHostels?points.slice(index+1):points.slice(0,index+1).reverse();
+      clear();
+      ride=false;
+      path=route.map(p=>[p.x,p.z]);
+      const [u,v]=path.at(-1);
+      cursor.position.set(u,.15,v);
+    },
     zoomBy,
     jump,
     locate,

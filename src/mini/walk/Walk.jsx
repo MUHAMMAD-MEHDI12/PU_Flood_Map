@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
 import { asset } from '../asset';
+import { useState, useEffect, useRef } from 'react';
+
 import { run } from './run';
+import {CampusPlan, mapExtent} from './CampusPlan';
 import directory from './directory.json';
 import { views } from '../landmarks';
 import { stops } from './places';
@@ -59,6 +61,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     name
       .trim()
       .toLowerCase()
+      .replace(/&/g, ' and ')
       .replace(/\s+/g, ' ')
       .replace(/\bcenter\b/g, 'centre')
       .replace(/\bmosque\b/g, 'masjid')
@@ -68,8 +71,15 @@ export default function Walk({ mini, leave, audio, startCycling }) {
   const shown = directory.filter(
     (d) =>
       (category === d.group || (category === 'Highlights' && term)) &&
-      matches([d.name, d.landmark, d.name === 'GeoScape Analytics Lab' ? 'GSAL' : ''].join(' ')),
+      matches([d.name, d.alias, d.landmark, d.name === 'GeoScape Analytics Lab' ? 'GSAL' : ''].join(' ')),
   );
+  if(term){
+    const rank=d=>[d.name,d.landmark].filter(Boolean).reduce((s,name)=>{
+      const key=normalize(name);
+      return Math.min(s,key===term?0:key.startsWith(term)?1:2);
+    },3);
+    shown.sort((a,b)=>rank(a)-rank(b));
+  }
   const { ride, rain, paused, room, area, view } = state;
   function toggle() {
     if (!audio.paused) audio.pause();
@@ -121,9 +131,10 @@ export default function Walk({ mini, leave, audio, startCycling }) {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [point]);
+  const extent=mapExtent(shown,term);
   function travel(e) {
     const b = e.currentTarget.getBoundingClientRect();
-    if (api.current.travel((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height)) closeMap();
+    if (api.current.travel((extent[0]+extent[2]*(e.clientX-b.left)/b.width)/6183.79,(extent[1]+extent[3]*(e.clientY-b.top)/b.height)/4428.05)) closeMap();
     else warn(true);
   }
   function steer(e) {
@@ -257,7 +268,8 @@ export default function Walk({ mini, leave, audio, startCycling }) {
         </nav>
       )}
       <div className="walk-controls">
-        {!room && (
+        {state.bridge && <nav><button onClick={()=>api.current.crossBridge()}><Icon name="walk"/>Cross bridge</button></nav>}
+        {!room && !state.bridge && (
           <nav aria-label="Travel mode">
             <button aria-pressed={!ride} title="Walk (F)" onClick={() => act('KeyF')}>
               <Icon name="walk" />
@@ -314,32 +326,10 @@ export default function Walk({ mini, leave, audio, startCycling }) {
                 ×
               </button>
             </div>
-            <p>{outside ? 'Choose a spot inside the campus.' : 'Select a spot on the map to start there.'}</p>
+            <p>{outside ? 'Choose a spot inside the campus.' : 'Tap the map or search for a place. North is up.'}</p>
             <div className="walk-sheet" onClick={travel}>
-              <img
-                alt="Entire PU campus, north at the top"
-                src={asset('data/mini/ground.webp')}
-                draggable={false}
-              />
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 6183.79 4428.05"
-                preserveAspectRatio="none"
-                className="walk-dots"
-              >
-                {shown.map((d) => (
-                  <circle
-                    key={d.name}
-                    cx={d.point[0]}
-                    cy={-d.point[1]}
-                    r={category === 'Bus stops' ? 39 : 30}
-                    fill={d.post ? '#e39b2c' : '#087363'}
-                    stroke="white"
-                    strokeWidth="11"
-                  />
-                ))}
-              </svg>
-              <span style={{ left: point[0] * 100 + '%', top: point[1] * 100 + '%' }} />
+              <CampusPlan data={mini.data} {...{point,shown,extent}} visit={d=>api.current.visitMapped(d)?closeMap():warn(true)} />
+
             </div>
             <div className="directory-controls">
               <input
@@ -380,6 +370,10 @@ export default function Walk({ mini, leave, audio, startCycling }) {
                     ),
                 )}
               {category === 'Highlights' &&
+                !term && directory.filter(d=>d.bridge===129).map(d=>
+                  <button key={d.name} onClick={()=>api.current.visitMapped(d)?closeMap():warn(true)}>{d.name}</button>
+                )}
+              {category === 'Highlights' &&
                 views.map(
                   ([name], i) =>
                     matches(name) &&
@@ -400,8 +394,8 @@ export default function Walk({ mini, leave, audio, startCycling }) {
             </nav>
             <small>
               {category === 'Highlights' && !term
-                ? '≈ Estimated location · Search all places or pick a category.'
-                : shown.length + ' mapped places · GEOMEHDI12'}
+                ? '≈ Uncertain location · Search by name or select Routes for bridges.'
+                : shown.length + ' mapped places · ≈ Uncertain location'}
             </small>
           </div>
         </div>

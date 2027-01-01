@@ -1,5 +1,6 @@
 import { classroomAt, fitTeaching } from './teaching';
 import { inscription } from '../inscription';
+import {gateOffset} from '../survey';
 import { entrance } from './entrance';
 import * as T from 'three';
 import { painter, student, scooter } from './models';
@@ -24,7 +25,7 @@ export function relative(r, x, z) {
 function fit(r, u, v) {
   return r.angle ? [r.x + v, r.z - u] : [r.x + u, r.z + v];
 }
-export const stops = [['Gate 1', -2.04, 16.9, 0], ...rooms.map((r) => [r.name, ...fit(r, 0, 15), r.angle])];
+export const stops = [['Gate 1', -2.04, gateOffset+16.9, 0], ...rooms.map((r) => [r.name, ...fit(r, 0, 15), r.angle])];
 export function texture(w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -47,7 +48,8 @@ export function landmarks(scene, obstacles) {
     wood = '#bb7946',
     dark = '#293843',
     teal = '#085d5d';
-  const block = (x, z, w, d) => obstacles.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+  let offset=gateOffset;
+  const block = (x, z, w, d) => obstacles.push([x - w / 2, offset+z - d / 2, x + w / 2, offset+z + d / 2]);
   function panel(x, y, z, w, h, a, paint) {
     const size = w > 4 ? 1536 : w > 1.8 ? 512 : w > 1 ? 384 : 192;
     const map = texture(size, Math.round((size * h) / w), paint);
@@ -55,7 +57,7 @@ export function landmarks(scene, obstacles) {
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.25 }),
     );
-    m.position.set(x, y, z);
+    m.position.set(x, y, z+offset);
     m.rotation.y = a;
     scene.add(m);
     return m;
@@ -89,7 +91,7 @@ export function landmarks(scene, obstacles) {
       );
     block(x, z, 1, 1);
   }
-  place(0, 0);
+  place(0, offset);
   for (const s of [-1, 1]) {
     const x = s * 8.18;
     box(cream, x, 3.12, 0, 1.78, 6.24, 1.61);
@@ -167,6 +169,7 @@ export function landmarks(scene, obstacles) {
     g.textAlign = 'center';
     g.fillText('PU', 0, -155);
   });
+  offset=0;
   // Scooter parking along the entrance path.
   for (let i = 0; i < 4; i++) {
     const z = -13 - 1.35 * i;

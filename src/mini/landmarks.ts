@@ -7,6 +7,7 @@ import { Pieces } from './students';
 // Positions in the original scene grid (east, north, metres). The last pair is
 // the focus, not a replacement footprint. MPPL is an estimate from the PU guide.
 export const views: [string, number, number, number, number][] = [
+  ['PU Main Library', 4738.5, -1438.6, 4755.85, -1452.65],
   ['Faisal Auditorium', 5041.42, -959.06, 5052.7, -1013.35],
   ['Education & Research', 5065.57, -986.43, 5090.71, -1006.87],
   ['Main Cafeteria', 4969.02, -1001.08, 4980.9, -1010.2],
@@ -15,9 +16,9 @@ export const views: [string, number, number, number, number][] = [
   ['Political Science', 4921.6, -1100.2, 4937.25, -1112.65],
   ['CHEP', 4782.8, -1148.8, 4767.2, -1141],
   ['GeoScape Analytics Lab', 4128.4, -2222.1, 4115.98, -2209.05],
-  ['University bus', 4338.8, -2162.0, 4336.7, -2174.4],
+  ['University bus', 4349.63, -2150.22, 4347.53, -2162.62],
   ['Girls Cafeteria', 4828, -1152.7, 4840.2, -1138.1],
-  ['Biochemistry ≈', 4723.8, -1190.55, 4704.8, -1186.5],
+  ['School of Biochemistry & Biotechnology', 4723.8, -1190.55, 4704.8, -1186.5],
   ['Undergraduate Studies', 4853.85, -1161.28, 4839.85, -1178.25],
   ['Department avenue', 4977.8, -1047.1, 4910.5, -1127.7],
   ['IBA', 4230, -2168.4, 4213.4, -2184.25],
@@ -27,14 +28,14 @@ export const views: [string, number, number, number, number][] = [
   ['PU Health Centre', 5315.05, -1132.28, 5326.55, -1135.7],
   ['Examination Halls', 3698.7, -794.5, 3692.5, -819.84],
   ['Space Science', 3578, -2084, 3564.55, -2072.2],
-  ['Agricultural Sciences ≈', 3968.85, -1888.55, 3954.65, -1902.63],
+  ['Faculty of Agricultural Sciences', 3968.85, -1888.55, 3954.65, -1902.63],
   ['Geography', 5061.7, -1213.62, 5049.78, -1204.54],
   ['Sir Syed Hostel', 5075.3, -1475.98, 5067.05, -1486.05],
   ['Quaid-e-Azam Hostel', 5107.9, -1651.3, 5118.05, -1638.9],
   ['Library underpass', 4879.8, -1480.6, 4922.4, -1516.75],
   ['South underpass', 4439.6, -2019.6, 4485.45, -2057.8],
   ['Hostel Road', 5141.5, -1706.6, 5158, -1689.3],
-  ['Gate 1 · Inside', 4796.58, -596.2, 4810, -578.77],
+  ['Gate 1 · Inside', 4806, -584, 4819.4, -566.57],
   ['Hostel Gate · Halls 4 & 8', 5291.3, -1519.4, 5283.2, -1512.73],
   ['Muhammad Ali Johar Hall 4', 5131.06, -1389.86, 5138.45, -1380.41],
   ['Sultan Tipu Shaheed Hall 8', 5258.08, -1493.72, 5265.37, -1484.18],
@@ -54,6 +55,7 @@ export const views: [string, number, number, number, number][] = [
   ['Institute of Botany', 4949.32, -1236.44, 4945.33, -1241.11],
 ];
 export function openView(x: number, y: number, r: number) {
+  if(Math.hypot(x-4747,y+1445)<14)return false;
   // Keep the covered passage and tiled forecourt free of tree trunks.
   const alongScience = (x - 4894.8) * 0.76 - (y + 1197.9) * 0.65;
   const offset = (x - 4894.8) * 0.65 + (y + 1197.9) * 0.76;
@@ -65,7 +67,7 @@ export function openView(x: number, y: number, r: number) {
   if (along >= -1 && along <= 58 && Math.abs(0.575 * east + 0.818 * north) < 6.3) return false;
   if (Math.hypot(x - 5161.5, y + 1695) < 6) return false;
   if (Math.hypot(x - 4966, y + 881) < 10) return false;
-  if (Math.hypot(x - 4336.7, y + 2174.4) < 12) return false;
+  if (Math.hypot(x - 4347.53, y + 2162.62) < 12) return false;
   for (const [, a, b, u, v] of views) {
     const dx = u - a,
       dy = v - b,
@@ -81,6 +83,7 @@ const halls = new Set([
 ]);
 const heights: Record<number, number> = {
   1510: 4.5,
+  1380: 10.8,
   1317: 4.5,
   1341: 4.5,
   1316: 4.3,
@@ -758,7 +761,42 @@ export function architecture(
     walkers(5.6, 5.6);
     finish();
   }
-  // The unnamed curved footprint beside CHEP is a provisional match.
+  // PU Main Library. The northwest portico is centred on the projecting
+  // entrance bay. The pediment, round columns and tile sign follow the photos.
+  {
+    const {wall,box,post,door,window,label,garden,path,walkers,finish}=shop(1380);
+    const r=data.buildings[1380].r;
+    for(let j=0;j<r.length/2;j++){
+      const len=wall(j);
+      if(j===16)continue;
+      const count=Math.floor(len/4.2);
+      for(let k=0;k<count;k++)for(const y of [2,5.5,9])
+        window((k+.5)*len/count-len/2,y,2.04,.48);
+      box(cream,0,10.82,.17,len,.34,.68);
+    }
+    wall(16);
+    box(brick,0,5.3,.25,6.8,10.6,.55);
+    door(0,.7);
+    box(cream,0,3.48,.64,6.8,.28,.48);
+    label('پنجاب یونیورسٹی لائبریری|PUNJAB UNIVERSITY LIBRARY',0,4.49,.92,6.35,1.58,navy,'#ffdfa4',true);
+    for(const x of [-8,-5.7,-3.4,3.4,5.7,8]){
+      post(cream,x,5.3,4.1,.74,10.6);
+      for(const y of [.22,10.28])post(stone,x,y,4.1,.96,.44);
+    }
+    box(cream,0,10.86,2.08,17.6,1.04,5.26);
+    for(let i=-34;i<=34;i++){
+      const h=2.26-Math.abs(i)*.063;
+      box('#ebddc4',i*.25,11.36+h/2,4.31,.26,h,.62);
+    }
+    for(const s of [-1,1]){
+      box(stone,4.38*s,12.52,4.35,9.22,.22,.96,0,0,-s*.244);
+      garden(10*s,5.4);
+    }
+    path(17.8,9.5,4.7);
+    walkers(6.7,6.9);
+    finish();
+  }
+  // Polygon 214 confirms the school beside CHEP.
   {
     const { frame, box, label, post, path, shrub, garden, walkers, finish } = shop(1367);
     frame(4704.8, -1186.5, 0.978, -0.208);

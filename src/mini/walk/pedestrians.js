@@ -29,6 +29,9 @@ export function pedestrians(world, low) {
     return { path, count, seed, cover, passage, speed };
   }
   const fixed = [];
+  for(const {deck:{a,len,dx,dz},id} of world.passage.bridges){
+    fixed.push(stream(track(a.x+2*dx,a.z+2*dz,dx,dz,len-4,.54),low?3:5,id,false,true));
+  }
   for (const s of [-1, 1]) {
     fixed.push(stream(track(s * 5.55, -108, 0, 1, 102.8, 0.389), low ? 14 : 18, 22 + s));
     for (const q of world.passage.passages) {
@@ -146,7 +149,7 @@ export function pedestrians(world, low) {
           u,
           v,
           yaw,
-          level ? level.floor + 0.24 : cover ? 0.076 : 0.043,
+          level ? level.floor + (level.bridge ? .04 : .24) : cover ? 0.076 : 0.043,
           size,
           id,
           (travel * Math.PI) / (0.64 * size) + id,

@@ -1,3 +1,4 @@
+import {gateOffset} from '../survey';
 import { pedestrians } from './pedestrians';
 import { cycle } from './cycle';
 import { student, vehicle, painter } from './models';
@@ -10,7 +11,7 @@ export function life(scene, data, world, low) {
   const traffic = new TrafficSim(data.roads, low ? 115 : 210);
   traffic.spawn(traffic.target(), true);
   const walk = pedestrians(world, low);
-  const shelterGroups = [-49.05, -89.1].flatMap((target) =>
+  const shelterGroups = [-49.05+gateOffset, -89.1+gateOffset].flatMap((target) =>
     [-1, 1].map((side) => ({ target, side, run: 0 })),
   );
   let acc = 0;
@@ -23,7 +24,7 @@ export function life(scene, data, world, low) {
   // A pair of guards work the outer leaves. The inner leaves swing in sync.
   // The gate always yields to an approaching rider, pedestrian or vehicle.
   function security(x, z, t, dt) {
-    const nearby = Math.abs(x) < 9 && Math.abs(z) < 13;
+    const nearby = Math.abs(x) < 9 && Math.abs(z-gateOffset) < 13;
     const incoming = arrivals.some((a) => Math.abs(a.z) < (a.z * a.s < 0 ? 14 : 4));
     const open = nearby || incoming || t % 22 > 14;
     const old = world.gate.open;
@@ -34,7 +35,7 @@ export function life(scene, data, world, low) {
     for (const s of [-1, 1]) {
       for (const outside of [false, true]) {
         const dir = outside ? -s : s;
-        p.place(s * (outside ? 6.04 : 0.3), -0.14, dir * a);
+        p.place(s * (outside ? 6.04 : 0.3), gateOffset-0.14, dir * a);
         const blue = '#104b76';
         for (const y of [0.28, 1.21, 2.46]) p.box(blue, dir * 1.43, y, 0, 2.85, 0.097, 0.095);
         for (let i = 0; i <= 15; i++) {
@@ -53,7 +54,7 @@ export function life(scene, data, world, low) {
         p.box('#173953', dir * 1.43, 1.64, 0, 0.65, 0.69, 0.119);
         p.box('#dcb15e', dir * 1.43, 1.67, 0, 0.31, 0.31, 0.137, 0, 0, 0.785);
       }
-      p.place(s * (6.04 - 2.19 * cs - 0.49 * sn), -0.14 - 2.19 * sn + 0.49 * cs, -s * a, 0.06);
+      p.place(s * (6.04 - 2.19 * cs - 0.49 * sn), gateOffset-0.14 - 2.19 * sn + 0.49 * cs, -s * a, 0.06);
       student(p, 3, a * 9, old === world.gate.open ? 0 : 0.84, 'guard');
     }
   }
@@ -117,7 +118,7 @@ export function life(scene, data, world, low) {
         }
       }
       for (const a of arrivals) {
-        const distance = a.s * (z - a.z),
+        const distance = a.s * (z - gateOffset - a.z),
           lead = arrivals.some(
             (b) => b.lane === a.lane && b !== a && (b.z - a.z) * a.s > 0 && (b.z - a.z) * a.s < 8,
           ),
@@ -134,7 +135,7 @@ export function life(scene, data, world, low) {
           a.z = a.s > 0 ? -122 : 24;
         }
         const scale = Math.min(1, (a.z + 122) * 0.16, (24 - a.z) * 0.27);
-        p.place(a.lane, a.z, a.s > 0 ? Math.PI : 0, 0.047, scale);
+        p.place(a.lane, gateOffset+a.z, a.s > 0 ? Math.PI : 0, 0.047, scale);
         if (a.type === 'bus') world.buses.draw(p.base.matrix);
         else vehicle(p, a.type, a.c, yielding);
       }
@@ -171,7 +172,7 @@ export function life(scene, data, world, low) {
       if (Math.hypot(x - u, z - w) > 115 || (Math.abs(u) < 4.7 && w < 18 && w > -121)) continue;
       const layer = world.passage.at(u, w);
       const inPass =
-        layer &&
+        layer && !layer.bridge &&
         Math.abs(
           layer.p.dx * pose.hx * Math.cos(bearing) +
             layer.p.dz * pose.hx * Math.sin(bearing) +
