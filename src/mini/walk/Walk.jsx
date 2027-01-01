@@ -233,7 +233,7 @@ export default function Walk({ mini, leave, audio, startCycling }) {
         <button aria-pressed={rain} onClick={() => act('KeyR')} title="Toggle rain (R)">
           <Icon name="rain" /> Rain
         </button>
-        <button aria-pressed={voices} onClick={() => setVoices(!voices)} aria-label="Campus sounds" title={voices ? 'Mute steps and birds' : 'Play steps and birds'}>
+        <button aria-pressed={voices} onClick={() => setVoices(!voices)} aria-label="Birdsong" title={voices ? 'Mute the birds' : 'Play birdsong'}>
           <Icon name={voices ? 'sound' : 'mute'} />
         </button>
         <button aria-pressed={music} onClick={toggle} aria-label="Music" title={music ? `${SONGS[song][1]} · ${song + 1 < SONGS.length ? 'next tune' : 'music off'}` : 'Calm music'}>

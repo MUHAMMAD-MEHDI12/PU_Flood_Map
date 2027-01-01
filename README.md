@@ -46,7 +46,7 @@ to the same spot. Select **Places** or the circular minimap to jump to a locatio
 through the doors or use the room shortcuts, then select **Outside** to
 return to the street. The interiors, including Administration, are illustrative
 and do not represent surveyed floor plans. Other buildings are exterior models.
-Campus sounds start with the walk. The music button steps through two instrumental loops, then silence: *Breeze* (generated with OpenAI Sound) and *Evening garden* (synthesised for this project).
+Birdsong starts with the walk. The music button steps through two instrumental loops, then silence: *Breeze* (generated with OpenAI Sound) and *Evening garden* (synthesised for this project).
 
 ## Places added from the campus owner's list
 
@@ -78,7 +78,7 @@ the scoreboard are invented.
 
 ## Sound
 
-Quiet footsteps, the bicycle, a breeze and birdsong are generated in the browser.
+Birdsong is the only campus sound. It is generated in the browser.
 The speaker button mutes them.
 
 ## Campus signs and roadside trees

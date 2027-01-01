@@ -5,13 +5,16 @@ import fit from './footprints.json';
 // Corrections from the owner's GeoPackages (scripts/apply_footprints.py):
 // courtyards, thin teaching wings, cleared car parks and clear carriageways.
 const gone = new Set<number>([...fit.drop,
+  1463, 1464, 1465, // rooms on the Solid State Physics lawn and its bike park
   591, 646, // sheds in front of Administrative Sciences and Polymer Engineering
   1511, 1512, // the pool block and stand, modelled in walk/pool.js
   446, 460, 461, 465, 1090, 1180, 1181, 1328, 1334, 1345]); // the club's street front, in walk/club.js
 // Storey heights read from the owner's photographs (metres).
 export const tall: Record<number, number> = { 1378: 7.2, 586: 5.4, 505: 7.4, 443: 4, 464: 4 };
-const named: [RegExp, number][] = [[/Administrative/, 7.6], [/English/, 4.8], [/Social & Cult|Criminology|Sociology/, 7.8], [/Mountain/, 6], [/Polymer/, 5.2], [/Energy/, 12.8]];
-const outlines = fit.replace as Record<string, number[]>;
+const named: [RegExp, number][] = [[/Solid State/, 4.2], [/Administrative/, 7.6], [/English/, 4.8], [/Social & Cult|Criminology|Sociology/, 7.8], [/Mountain/, 6], [/Polymer/, 5.2], [/Energy/, 12.8]];
+const outlines: Record<string, number[]> = { ...fit.replace,
+  // The teaching block ends where the single-storey Solid State centre begins.
+  1467: [5009.3, -1297.4, 5014.4, -1291.1, 5030.4, -1304.1, 4984.7, -1361.1, 4973.2, -1352, 4966, -1360.9, 4977.7, -1370.2, 4947.5, -1407.6, 4931.9, -1394, 4939.8, -1383.7, 4929.6, -1375.6, 4945.4, -1356.2, 4950.8, -1360.6, 4954.6, -1355.8, 4950, -1352.2, 4963.8, -1334.8, 4974.4, -1343.3, 4994.5, -1318, 4982.1, -1308.1, 4998.1, -1288.3] };
 export const fitBuilding = (b: SceneData['buildings'][number], id: number) => ({ ...b, h: tall[id] ?? b.h, c: id === 505 ? 1 : b.c, r: outlines[id] ?? b.r, gone: gone.has(id) });
 // Opened in 2023, after the mapping: the position is an estimate.
 const fresh = [{ r: [3763.4, -1837.3, 3738.6, -1868.7, 3721.4, -1855, 3746.2, -1823.7], h: 12.8, c: 2, n: 'Institute of Energy & Environmental Engineering' }];

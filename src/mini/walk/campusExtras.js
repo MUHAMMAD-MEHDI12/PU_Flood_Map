@@ -19,6 +19,7 @@ import { stc } from './stc';
 import { west } from './west';
 import { pool } from './pool';
 import { club } from './club';
+import { solidState } from './solidState';
 import hostelWalls from './hostelWalls.json';
 import directory from './directory.json';
 import fit from '../footprints.json';
@@ -257,6 +258,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   fifth = west(scene, local, { solid, sites, crowd, keepOut, trees, runWall, low });
   const bath = pool(scene, local, { solid, sites, crowd, keepOut, trees, low });
   club(scene, local, { solid, sites, crowd, keepOut, trees, low });
+  const physics = solidState(scene, local, { solid, sites, crowd, keepOut, trees, shed, bikes });
   const clearAt = (u, v) => { const [x, z] = grounds.point(u, v), [e, n] = toGrid(x, z); return roadGap(e, n) > 1.2 && !inBuilding(e, n, 0.6); };
   const hostels = hostelRoad(scene, local, grounds.frame, { solid, sites, crowd, keepOut, bikes, low, clear: clearAt });
   // 1e2. Every hostel stands inside its own wall, with a gate at its entrance.
@@ -603,6 +605,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       fronts.draw(p, t, x, z);
       more.draw(p, x, z);
       bath.draw(p, t, x, z);
+      physics.draw(p, t, x, z);
       grounds.draw(p, t, x, z);
     },
   };

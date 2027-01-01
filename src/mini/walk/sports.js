@@ -151,6 +151,10 @@ export function sportsGrounds(scene, local, low, solid) {
     hedge.finish(); hedge.castShadow = hedge.receiveShadow = true; scene.add(hedge);
     const seat = (u, v, turn) => { s.at(u, v, turn); for (const k of [-0.75, 0.75]) { s.box('#a7a39a', k, 0.22, 0.05, 0.13, 0.46, 0.5); s.link('#a7a39a', [k, 0.4, 0.22], [k, 0.95, 0.38], 0.12, s.box); } for (const d of [-0.16, 0, 0.16]) s.box('#a8683c', 0, 0.48, d, 1.9, 0.05, 0.14); for (const y of [0.64, 0.79, 0.93]) s.box('#c79a68', 0, y, 0.24 + (y - 0.6) * 0.36, 1.9, 0.12, 0.04); s.at(0, 0); solid.add(g, u, v, 1.9, 0.6, turn); };
     for (const u of [132, 178, 236, 282]) seat(u, 10.2, Math.PI);
+    // More benches facing the hockey and cricket grounds, along the far
+    // straight, and beside the football ground.
+    const more = [[118, 10.6, 0], [154, 10.6, 0], [214, 10.6, 0], [258, 10.6, 0], [306, 11.4, 0], [84, 40, -Math.PI / 2], [84, 62, -Math.PI / 2], [84, 84, -Math.PI / 2], [150, 44, Math.PI / 2], [150, 66, Math.PI / 2], [150, 88, Math.PI / 2], [140, 150.6, 0], [170, 151.4, 0], [230, 151.4, 0], [258, 151.4, 0], [312, 150, 0], [232, 62, Math.PI / 2], [232, 86, Math.PI / 2], [232, 110, Math.PI / 2], [60, 262, Math.PI / 2], [60, 284, Math.PI / 2], [124, 262, -Math.PI / 2], [124, 284, -Math.PI / 2]];
+    for (const [u, v, turn] of more) { seat(u, v, turn); solid.add(g, u, v, 1.7, 0.6, turn); }
     seat(343, 31.6, Math.PI - 0.72); seat(340.8, 29.7, Math.PI - 0.72); seat(200, 151.6, 0); seat(284, 151.4, 0);
     for (const [u, v, h] of [[172, 24, 6], [188, 46, 5.2], [180, 78, 6.4], [212, 60, 5.6], [166, 100, 5], [226, 128, 6], [352, 66, 5.4], [338.5, 33.5, 6.2], [158, 138, 5.8]]) { bareTree(s, u, v, h, low ? 4 : 5); solid.add(g, u, v, 0.4, 0.4); }
     // Practice nets: bent posts and a mesh of thin lines.

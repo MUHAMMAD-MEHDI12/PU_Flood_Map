@@ -27,6 +27,7 @@ export const FRONTS = {
   chief: [3699.2, -2016.4, -0.77, 0.638, 42],
   cimr: [3520.35, -2129.85, 0.693, -0.72, 9],
   polymer: [3467, -2301.8, -0.766, 0.643, 40],
+  solid: [4918.1, -1417.8, -0.64, -0.77, 41.3],
   ibit: [4152.85, -1919.85, -0.665, -0.747, 9],
 };
 // Walls that a modelled front covers, so no ordinary windows show through.
