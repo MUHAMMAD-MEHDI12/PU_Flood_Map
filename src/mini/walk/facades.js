@@ -11,6 +11,8 @@ export const FRONTS = {
   hailey: [4561.9, -1781.6, 0.769, -0.64, 47],
   cees: [3797.4, -1786.9, 0.79, -0.613, 40],
   media: [4310.5, -2076.8, -0.68, -0.734, 24.6],
+  icet: [4762.8, -1346.5, -0.639, -0.769, 108],
+  undergrad: [4795.05, -1172.3, -0.774, 0.634, 0],
   bic: [4116.2, -2208.9, 0.69, -0.72, 54],
 };
 // Walls that a modelled front covers, so no ordinary windows show through.

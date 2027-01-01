@@ -4,7 +4,7 @@ import { transport } from './transport';
 import { prepareTeaching, classroomAt, schoolCollision } from './teaching';
 import { departments, medianTrees } from '../academic';
 import { horizon } from './horizon';
-import { architecture, plainShell } from '../landmarks';
+import { architecture, plainShell, bungalow } from '../landmarks';
 import { crossings } from './underpass';
 import { addFacadeSigns } from '../facadeSigns';
 import * as T from 'three';
@@ -91,6 +91,7 @@ export function campus(scene, data, lp, clearance) {
         h,
         c,
         gone,
+        house: bungalow({ r }, id),
         jali: /arab|archaeo|oriental|physics|geolog|geograph|information man|mathem|gemston|history|economics|compter/i.test(n || '') || id === 1454,
         fronts: r.length && Array.from({ length: r.length / 2 }, (_, i) => covered([r[i * 2], r[i * 2 + 1]], [r[(i * 2 + 2) % r.length], r[(i * 2 + 3) % r.length]])),
         room: rooms.find((r) => r.ids.includes(id)),
@@ -433,7 +434,7 @@ export function campus(scene, data, lp, clearance) {
     blocks = buildings.filter(
       ({ bounds: [a, b, c, d] }) => a < X + radius && c > X - radius && b < Z + radius && d > Z - radius,
     );
-    for (const { ring, h, c, room, id, fronts, jali } of blocks) {
+    for (const { ring, h, c, room, id, fronts, jali, house } of blocks) {
       const hall = corridors.find((p) => p.id === id);
       if (id === 1425) continue;
       const roof = new T.Mesh(polygon(ring), roofMat);
@@ -513,7 +514,7 @@ export function campus(scene, data, lp, clearance) {
         if (plainShell(id) && id !== 861) {
           bricks.part(
             m,
-            id === 1445 || id === 1367 || id === 1315
+            id === 1445 || id === 1367 || id === 1315 || id === 775
               ? '#f1f0e9'
               : id === 1472 || id === 1333
                 ? '#d6d1c4'
@@ -525,7 +526,7 @@ export function campus(scene, data, lp, clearance) {
             h,
             l + 0.09,
           );
-          if (id === 1315 || id === 1713 || id === 1708) continue;
+          if (id === 1315 || id === 1713 || id === 1708 || id === 775) continue;
           if (id === 1371 || id === 1367 || id === 1442 || id === 1445 || id === 1316) {
             for (let y = 2; y < h - 1; y += 3.92)
               for (let k = 1.86; k < l - 1; k += 3.6)
@@ -555,6 +556,22 @@ export function campus(scene, data, lp, clearance) {
         if (fronts[i]) {
           // A modelled front stands against this wall.
           bricks.part(m, '#a5513c', 0, h / 2, 0, 0.225, h, l + 0.05);
+          continue;
+        }
+        if (house) {
+          // Painted bungalow: plinth, sunshades, a door, a porch and a parapet.
+          const s = outside(ring, x, z, u, v), tone = ['#eadfc6', '#e6d3b4', '#dfe3da', '#ecd9c6', '#d8dfe3'][id % 5];
+          (c ? bricks : cube).part(m, c ? '#b8664f' : tone, 0, h / 2, 0, 0.225, h, l + 0.13);
+          cube.part(m, '#8d7f6e', 0, 0.22, 0, 0.34, 0.44, l + 0.24); cube.part(m, '#f5efe2', 0, h - 0.3, 0, 0.8, 0.14, l + 0.7); cube.part(m, '#f5efe2', 0, h + 0.14, 0, 0.3, 0.5, l + 0.3);
+          if (Math.hypot(x - X, z - Z) > 150 || l < 3) continue;
+          const n = Math.max(1, Math.floor(l / 3.8)), w = l / n;
+          for (let k = 0; k < n; k++) {
+            const q = (k + 0.5) * w - l / 2;
+            if ((k + i) % 3 === 1 && l > 6) {
+              cube.part(m, '#6d4329', 0, 1.1, q, 0.3, 2.15, 1); cube.part(m, '#f5efe2', s * 0.9, 2.55, q, 1.9, 0.14, 2.6);
+              for (const o of [-1.1, 1.1]) cube.part(m, '#f5efe2', s * 1.7, 1.25, q + o, 0.18, 2.5, 0.18);
+            } else { panes.part(m, '#ffffff', 0, 1.75, q, 0.29, 1.3, 1.5); cube.part(m, '#f5efe2', s * 0.3, 2.5, q, 0.62, 0.08, 1.9); }
+          }
           continue;
         }
         if (jali) {

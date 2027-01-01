@@ -63,6 +63,10 @@ Campus sounds start with the walk. The music button steps through two instrument
 - Covered corridors through Geography, Geology, Physics, Mathematics, Archaeology, Arabic and Economics (`corridors.js`), on the walkways digitised in the GeoPackage.
 - IBA compound railings, entrance gate and covered parking, the auditorium lawn with its hanging chain, and the Jamia Masjid court, portal and minaret (`precinct.js`).
 - Department of Digital Media front, steel sheds on the mapped car parks, and raised tuff-tile footpaths with low railings beside the institutes.
+- Chemical Engineering gate and the Faculty of Engineering, Sheikh Zayed Islamic Center, the Undergraduate main entrance and Boys Hostel 1 (`quarter.js`).
+- Low railings wherever a department's ground meets a road, and a hedge with a two-foot railing left of the Gate 1 road.
+- Jamia Masjid: shoes come off at the gate, riding stops there, and men make wudu and pray in rows.
+- The PU roundel in the underpasses and on gates is drawn for this project. It is not the official crest.
 - Campus roads cross over both underpasses. The covered length was extended past them.
 - Cricket, hockey, football and rugby grounds beside Hostel Road, and two water tanks.
 

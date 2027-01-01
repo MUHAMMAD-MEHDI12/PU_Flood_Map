@@ -17,7 +17,7 @@ export function life(scene, data, world, low) {
   let acc = 0;
   // Extra traffic along the entrance road, aligned with the two left-hand lanes.
   const arrivals = [
-    { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#f6e5bb', v: 5.3 },
+    { z: -108, s: 1, lane: 2.04, type: 'bus', c: '#1555a8', v: 5.3 },
     { z: -12, s: -1, lane: -2.04, type: 'rickshaw', c: '#39a87c', v: 4.7 },
     { z: -58, s: -1, lane: -2.04, type: 'moto', c: '#dc664e', v: 6 },
   ];
@@ -72,7 +72,11 @@ export function life(scene, data, world, low) {
         p.base.rotation.z = bank;
         p.base.updateMatrix();
         cycle(p, distance);
-      } else student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
+      } else {
+        p.bare = world.extras.sacred(x, z);
+        student(p, 0, phase, pace, ride ? 'ride' : 'walk', rain && !path?.covered && !inside(x, z));
+        p.bare = false;
+      }
     }
     world.places.draw(p, t, x, z);
     world.extras.draw(p, t, x, z);
@@ -160,7 +164,9 @@ export function life(scene, data, world, low) {
     walk(x, z, t, (u, v, angle, height, size, id, stride, covered, key) => {
       if (p.packs.torso.count > (low ? 76 : 130) || tooClose(u, v) || Math.hypot(x - u, z - v) < 0.78) return;
       p.place(u, v, angle, height + (height === 0.043 ? world.extras.step(u, v) : 0), size);
+      p.bare = world.extras.sacred(u, v);
       student(p, id, stride, 1, 'walk', rain && !covered);
+      p.bare = false;
       world.heard.push({ key, id, u, v, stride });
     });
     acc += dt * (rain ? 0.72 : 1);

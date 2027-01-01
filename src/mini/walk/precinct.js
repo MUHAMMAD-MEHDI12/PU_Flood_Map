@@ -8,6 +8,17 @@ import { vehicle } from './models';
 const dark = '#17191c';
 const grass = (s, u, v, w, d) => { s.box('#73924a', u, 0.05, v, w, 0.07, d); for (let k = 0; k < w; k += 1.6) s.box(k % 3.2 ? '#6c8b45' : '#7d9b52', u - w / 2 + k + 0.8, 0.087, v, 1.6, 0.004, d); };
 
+// A pointed arch of stepped masonry. `back` closes it with ochre plaster.
+export function arcade(s, u, v, w, h, turn, back, y0 = 0, slim = 0.42) {
+  s.at(u, v, turn, y0);
+  const spring = h * 0.6, half = w / 2 - 0.2, rise = h * 0.27, n = w > 6 ? 18 : 8;
+  if (back) s.box(back === true ? '#d09a4c' : back, 0, h / 2, -0.55, w, h, 0.08);
+  for (const k of [-1, 1]) {
+    s.box('#f4f1e8', k * (w / 2 - 0.1), h / 2, 0, slim, h, 0.5);
+    for (let j = 0; j < n; j++) { const a = (j + 0.5) / n, y = spring + rise * Math.sin(Math.min(1, a * 1.02) * 1.3) / Math.sin(1.3); s.box('#f4f1e8', k * half * (1 - a), (y + h) / 2, 0, half / n + 0.01, h - y, 0.46); }
+  }
+  s.at(0, 0);
+}
 export function precinct(scene, local, { solid, sites, crowd, keepOut, trees, shed, palms, low }) {
   // ---- IBA: a black gate off Jannat Road, with covered parking on the left.
   {

@@ -5,6 +5,7 @@ import { doorway } from '../academic';
 import { HALF } from '../engine';
 import { frame, colliders, site } from './sites';
 import { student, motorbike, vehicle } from './models';
+import { man } from './person';
 import { masonry, crown, leafTexture } from './surfaces';
 import { prepareLibrary, fitLibrary } from './library';
 import { sportsGrounds } from './sports';
@@ -12,6 +13,7 @@ import { facades, palms } from './facades';
 import { corridors as walkways, corridorGap } from './corridors';
 import { precinct } from './precinct';
 import { prepareLab, fitLab } from './lab';
+import { quarter, posture } from './quarter';
 import directory from './directory.json';
 import fit from '../footprints.json';
 import { ironFences } from '../footprints';
@@ -59,14 +61,16 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   const chunks = new Map();
   function chunk(x, z) {
     const k = Math.floor(x / 190) + ',' + Math.floor(z / 190);
-    if (!chunks.has(k)) chunks.set(k, { x: (Math.floor(x / 190) + 0.5) * 190, z: (Math.floor(z / 190) + 0.5) * 190, parts: [], hedge: [] });
+    if (!chunks.has(k)) chunks.set(k, { x: (Math.floor(x / 190) + 0.5) * 190, z: (Math.floor(z / 190) + 0.5) * 190, parts: [], fine: [], hedge: [] });
     return chunks.get(k);
   }
+  const fenced = new Set();
   const base = new T.Object3D(), dark = '#17191c';
   const mat = (x, z, a) => { base.position.set(x, 0, z); base.rotation.set(0, a, 0); base.updateMatrix(); return base.matrix.clone(); };
   function panel(p, q, style) {
     const [x, z] = local(...p), [u, v] = local(...q), l = Math.hypot(u - x, v - z), a = Math.atan2(u - x, v - z), m = mat((x + u) / 2, (z + v) / 2, a), c = chunk(x, z);
-    const add = (...args) => c.parts.push([m, ...args]);
+    const add = (...args) => (style === 'low' || style === 'two' ? c.fine : c.parts).push([m, ...args]);
+    fenced.add(Math.round(p[0] / 4) + ',' + Math.round(p[1] / 4));
     if (style === 'boundary') {
       add('#a4583f', 0, 0.95, 0, 0.24, 1.9, l + 0.02);
       add('#d9d2c2', 0, 1.95, 0, 0.36, 0.11, l + 0.02);
@@ -82,6 +86,11 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       for (const y of [0.5, 1.72]) add(black, 0, y, 0, 0.05, 0.06, l);
       const bars = low ? 9 : 16;
       for (let k = 0; k < bars; k++) { const q = -l / 2 + ((k + 0.5) * l) / bars; add(black, 0, 1.15, q, 0.032, 1.66, 0.032); if (!low) add(black, 0, 2.02, q, 0.055, 0.12, 0.055); }
+    } else if (style === 'two') {
+      // Two-foot railing in front of a hedge.
+      add(dark, 0, 0.34, l / 2, 0.07, 0.68, 0.07);
+      for (const y of [0.14, 0.58]) add(dark, 0, y, 0, 0.035, 0.04, l);
+      for (let k = 0, n = low ? 6 : 13; k < n; k++) add(dark, 0, 0.34, -l / 2 + ((k + 0.5) * l) / n, 0.022, 0.52, 0.022);
     } else if (style === 'low') {
       // Three-foot railings in front of the institute lawns.
       add(dark, 0, 0.5, l / 2, 0.08, 1, 0.08);
@@ -160,6 +169,24 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   runWall(line([[4321, -2131.5], [4371, -2077.2]]), 'iron', clearOf);
   runWall(line([[4273, -2105.8], [4300.5, -2079.4]]), 'iron', (p) => clearOf(p) && Math.hypot(p[0] - 4299, p[1] + 2083) > 6);
   runWall(line([[4300.6, -2139.6], [4285, -2126.5], [4274, -2114.5]]), 'iron', clearOf);
+  const paint = ['#a8322b', '#1f2226', '#23508a', '#a8322b', '#3a3d42', '#1f2226', '#8d1f2b', '#c9ccce'];
+  function shed(s, u, v, len, turn = 0, deep = 4) {
+    s.at(u, v, turn);
+    for (let k = -len / 2; k <= len / 2 + 0.01; k += len / Math.ceil(len / 4)) for (const q of [0.5 - deep / 2, deep / 2 - 0.5]) s.rod('#4b555b', k, 1.3, q, 0.09, 2.6 + (q > 0 ? 0.3 : 0), 0.09);
+    s.box('#8fa0a4', 0, 2.78, 0, len + 0.8, 0.05, deep, -0.1);
+    for (let k = -len / 2; k < len / 2; k += 0.5) s.box('#7d8e92', k, 2.82, 0, 0.06, 0.04, deep, -0.1);
+  }
+  function bikes(s, u, v, len, turn, seed) {
+    const n = Math.floor(len / 0.82);
+    for (let k = 0; k < n; k++) {
+      if ((k * 7 + seed) % 11 === 0) continue;
+      const a = u + (k - (n - 1) / 2) * 0.82 * Math.cos(turn), b = v - (k - (n - 1) / 2) * 0.82 * Math.sin(turn);
+      s.at(a, b, turn + 0.05 * Math.sin(k * 5 + seed));
+      motorbike(s, paint[(k * 3 + seed) % 8]);
+    }
+    if (turn) solid.add(s.f, u, v, 2, len); else solid.add(s.f, u, v, len, 2);
+  }
+  let more = { rise: () => 0 };
   // 1d. Tuff-tile footpaths a foot above the road, and low black railings in
   // front of each institute's ground.
   const tiles = new Map(), views = directory.filter((d) => d.view && d.point).map((d) => [...d.view, ...d.point]);
@@ -181,7 +208,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
         }
         for (let k = 0, m = Math.max(1, Math.round(l / 2.4)); k <= m; k++) {
           const t = (k * l) / m, p = at(t, style === 'iron' ? w + 3.4 : w + 2.85), gate = t % 34 > 15 && t % 34 < 18.5;
-          fence.push(style && !gate && corridorGap(...p) > 3.6 && views.every((q) => dist(...p, ...q) > 2.6) ? p : null);
+          fence.push(style && !gate && corridorGap(...p) > 3.6 && (style === 'iron' || views.every((q) => dist(...p, ...q) > 2.6)) ? p : null);
         }
         if (style) runWall(fence, style, (p) => roadGap(...p, other) > 1.6 && clearOf(p));
       }
@@ -191,13 +218,69 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   // Hailey College stands on the west of its road.
   footway(813, [1]); footway(813, [-1], 'iron');
   const step = (x, z) => {
-    let best = 0;
+    let best = more.rise(x, z);
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, p, q, l] of tiles.get(Math.floor(x / 4) + i + ',' + (Math.floor(z / 4) + j)) || []) {
       const along = Math.abs((x - a) * p + (z - b) * q), across = Math.abs((x - a) * q - (z - b) * p);
       if (along < l / 2 + 0.06 && across < 1.2) best = Math.max(best, 0.27 * Math.min(1, (1.2 - across) / 0.3));
     }
     return best;
   };
+  // 1e. Main gate fronts, Chemical Engineering, the Islamic Center, Hostel 1.
+  more = quarter(scene, local, { solid, sites, crowd, keepOut, trees, bikes, low, runWall, hostel: ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 0.5) });
+  // 1f. Left of the Gate 1 road: a two-foot railing, a hedge too dense to walk
+  // through, and tall trees on both sides of the way to the offices.
+  {
+    const e = data.roads[353], w = HALF[e.c];
+    for (let i = 0; i + 3 < e.p.length; i += 2) {
+      const [a, b, c, d] = e.p.slice(i, i + 4), l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l, same = (s) => s.id === 353;
+      for (const k of [-1, 1]) {
+        const at = (t, off) => [a + dx * t - dy * off * k, b + dy * t + dx * off * k], rail = [];
+        for (let t = 0; t <= l; t += 2.4) rail.push(at(t, w + 2.45));
+        runWall(rail, 'two', (p) => roadGap(...p, same) > 1.6 && clearOf(p));
+        for (let t = 0.3; t < l; t += 0.62) for (const o of [3.15, 3.75]) {
+          const p = at(t, w + o), [x, z] = local(...p);
+          if (roadGap(...p, same) < 1.8 || inBuilding(...p, 1)) continue;
+          chunk(x, z).hedge.push([x, z, t + o]);
+          if (o < 3.5) solid.add({ x, z, angle: 0, point: () => [x, z] }, 0, 0, 0.9, 0.9);
+        }
+        for (let t = 4; t < l; t += low ? 9 : 6.6) { const p = at(t + 1.5 * k, w + 5.7), [x, z] = local(...p); if (roadGap(...p) > 2 && !inBuilding(...p, 1)) trees.push([x, z, 4.2 + 0.5 * Math.sin(t), 1500 + Math.round(t * 2 + k), 10.8 + 1.5 * Math.sin(t * 1.7)]); }
+      }
+    }
+  }
+  // 1g. A low black railing wherever the ground of a department meets a road.
+  {
+    const named = directory.filter((d) => d.group === 'Departments' || /Islamic|School|College|Undergrad/.test(d.name)), dept = [];
+    data.buildings.forEach((b) => {
+      if (b.gone || !b.r.length) return;
+      const r = ring(b.r), x = r.reduce((m, p) => m + p[0], 0) / r.length, y = r.reduce((m, p) => m + p[1], 0) / r.length;
+      if (b.n || named.some((d) => contains(r, ...d.point) || Math.hypot(d.point[0] - x, d.point[1] - y) < 12)) dept.push({ r, x, y, reach: Math.max(...r.map((p) => Math.hypot(p[0] - x, p[1] - y))) });
+    });
+    const done = new Set([947, 948, 445, 628, 627, 626, 457, 458, 450, 813, 353]);
+    data.roads.forEach((e, id) => {
+      if (e.t || e.c <= 1 || done.has(id)) return;
+      const w = e.w ?? HALF[e.c];
+      for (let i = 0; i + 3 < e.p.length; i += 2) {
+        const [a, b, c, d] = e.p.slice(i, i + 4), l = Math.hypot(c - a, d - b);
+        if (l < 5) continue;
+        const dx = (c - a) / l, dy = (d - b) / l, other = (s) => s.id === id && Math.abs(s.a - a) + Math.abs(s.b - b) < 0.01;
+        const forced = e.a === 'drive1' || [533, 534, 884, 885, 886].includes(id);
+        const close = dept.filter((q) => dist(q.x, q.y, a, b, c, d) < q.reach + 82);
+        if (!close.length && !forced) continue;
+        for (const k of [-1, 1]) {
+          const rail = [], m = Math.max(1, Math.round(l / 2.4));
+          for (let j = 0; j <= m; j++) {
+            const t = (j * l) / m, at = (off) => [a + dx * t - dy * off * k, b + dy * t + dx * off * k], p = at(w + 2.85), [x, z] = local(...p), gate = (t + 60) % 38 < 3;
+            // Both roads past Electrical Engineering are railed on either side.
+            let faces = ['drive1'].includes(e.a) || [533, 534, 884, 885, 886].includes(id) && a > 4655 && a < 4790;
+            for (let o = w + 5; o < w + 78 && !faces; o += 4) { const q = at(o); if (roadGap(...q, other) < 0) break; faces = close.some((g) => Math.hypot(q[0] - g.x, q[1] - g.y) < g.reach && contains(g.r, ...q)); }
+            const near = [-1, 0, 1].some((u) => [-1, 0, 1].some((v) => fenced.has(Math.round(p[0] / 4) + u + ',' + (Math.round(p[1] / 4) + v))) ) && !rail.some((q) => q && Math.hypot(q[0] - p[0], q[1] - p[1]) < 12);
+            rail.push(faces && !gate && !near && corridorGap(...p) > 3.6 && !keepOut.some(([o, W, D]) => { const [u, v] = o.uv(x, z); return Math.abs(u) < W - 2 && Math.abs(v) < D - 1; }) && views.every((q) => dist(...p, ...q) > 2.8) ? p : null);
+          }
+          runWall(rail, 'low', (p) => roadGap(...p, other) > 1.5 && clearOf(p));
+        }
+      }
+    });
+  }
   // 2. Both canal roads: walls toward the university and the hostels, with
   // close planting that screens the water from either side.
   const inner = water[0];
@@ -243,6 +326,9 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     const walls = new Pieces(c.parts.length || 1);
     walls.material.dispose(); walls.material = brickwork;
     for (const part of c.parts) walls.part(...part);
+    c.near = new Pieces(c.fine.length || 1);
+    for (const part of c.fine) c.near.part(...part);
+    c.near.finish(); c.near.computeBoundingSphere(); c.near.frustumCulled = true; c.near.visible = false; scene.add(c.near);
     const hedge = new Pieces(c.hedge.length || 1, leaves);
     Object.assign(hedge.material, { map: foliage, alphaTest: 0.42, side: T.DoubleSide });
     for (const [x, z, k] of c.hedge) hedge.part(mat(x, z, k), ['#4d6d35', '#5d7a3c', '#426331'][Math.abs(Math.round(k * 3)) % 3], 0, 0.85, 0, 1.05, 1.05 + 0.15 * Math.sin(k * 5), 1.05);
@@ -250,7 +336,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       m.finish(); m.computeBoundingSphere(); m.frustumCulled = true; m.receiveShadow = true; m.castShadow = m === walls;
       if (m.count) c.group.add(m);
     }
-    c.parts = c.hedge = null;
+    c.parts = c.hedge = c.fine = null;
   }
   // Brick gate pillars where a road passes through the boundary.
   const posts = new Pieces(gatePosts.length * 4 + 4);
@@ -263,23 +349,6 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   posts.finish(); posts.castShadow = true; scene.add(posts);
 
   // ---- 3. Bike parking, on the right of Faisal Auditorium as you face it.
-  const paint = ['#a8322b', '#1f2226', '#23508a', '#a8322b', '#3a3d42', '#1f2226', '#8d1f2b', '#c9ccce'];
-  function shed(s, u, v, len, turn = 0, deep = 4) {
-    s.at(u, v, turn);
-    for (let k = -len / 2; k <= len / 2 + 0.01; k += len / Math.ceil(len / 4)) for (const q of [0.5 - deep / 2, deep / 2 - 0.5]) s.rod('#4b555b', k, 1.3, q, 0.09, 2.6 + (q > 0 ? 0.3 : 0), 0.09);
-    s.box('#8fa0a4', 0, 2.78, 0, len + 0.8, 0.05, deep, -0.1);
-    for (let k = -len / 2; k < len / 2; k += 0.5) s.box('#7d8e92', k, 2.82, 0, 0.06, 0.04, deep, -0.1);
-  }
-  function bikes(s, u, v, len, turn, seed) {
-    const n = Math.floor(len / 0.82);
-    for (let k = 0; k < n; k++) {
-      if ((k * 7 + seed) % 11 === 0) continue;
-      const a = u + (k - (n - 1) / 2) * 0.82 * Math.cos(turn), b = v - (k - (n - 1) / 2) * 0.82 * Math.sin(turn);
-      s.at(a, b, turn + 0.05 * Math.sin(k * 5 + seed));
-      motorbike(s, paint[(k * 3 + seed) % 8]);
-    }
-    if (turn) solid.add(s.f, u, v, 2, len); else solid.add(s.f, u, v, len, 2);
-  }
   {
     const f = frame(local, 5006, -969, 0.625, 0.78), s = site(scene, f, 150, { box: 1900, rod: 2400, soft: 260, ball: 130 });
     s.at(0, 0);
@@ -468,13 +537,13 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   const [ox, oz] = local(0, 0), [ex, ez] = local(1, 0), [nx, nz] = local(0, 1), toGrid = (x, z) => [(x - ox) * (ex - ox) + (z - oz) * (ez - oz), (x - ox) * (nx - ox) + (z - oz) * (nz - oz)];
   const fronts = facades(scene, local, { solid, trees, keepOut, sites, crowd });
   return {
-    solid, grounds, step, library: fitLibrary(scene), office,
+    solid, grounds, step, sacred: more.sacred, men: more.men, library: fitLibrary(scene), office,
     trees: [...trees, ...grounds.trees],
     // True when an existing tree can stay.
     keep: (x, z) => grounds.keep(x, z) && !step(x, z) && corridorGap(...toGrid(x, z)) > 3.3 && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
     onDeck: (x, z) => { const t = tunnels.at(x, z, 2.7); return t?.covered; },
     stream(x, z) {
-      for (const c of chunks.values()) c.group.visible = Math.hypot(c.x - x, c.z - z) < (low ? 380 : 620);
+      for (const c of chunks.values()) { const d = Math.hypot(c.x - x, c.z - z); c.group.visible = d < (low ? 380 : 620); c.near.visible = d < (low ? 190 : 290); }
       for (const s of sites) s.near(x, z);
       grounds.stream(x, z);
     },
@@ -484,10 +553,13 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
       for (const c of crowd) {
         const [a, b] = c.f.point(c.u, c.v);
         if (Math.hypot(a - x, b - z) > 60 || Math.hypot(a - x, b - z) < 0.6) continue;
-        p.place(a, b, c.f.angle + c.turn, 0.06);
-        student(p, c.id, t * 0.9 + c.id, 0, c.mode);
+        p.place(a, b, c.f.angle + c.turn, 0.06 + (c.y || 0) + step(a, b));
+        p.bare = more.sacred(a, b) && c.mode !== 'unlace';
+        student(p, more.men(a, b) ? man(c.id) : c.id, t * (c.rate || 0.9) + c.id, 0, c.pray === undefined ? c.mode : posture(t - c.pray));
+        p.bare = false;
       }
       fronts.draw(p, t, x, z);
+      more.draw(p, x, z);
       grounds.draw(p, t, x, z);
     },
   };

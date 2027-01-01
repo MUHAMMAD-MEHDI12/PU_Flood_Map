@@ -116,6 +116,7 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
   const area = () =>
     roomAt(x, z)?.name ||
     active() ||
+    (world.extras.sacred(x, z) && 'Jamia Masjid · shoes off') ||
     (world.level(x,z)?.bridge || (world.level(x, z) ? 'PU underpass' : nearby())) ||
     stops.find(([, a, b]) => Math.hypot(x - a, z - b) < 21)?.[0] ||
     (Math.hypot(x, z) < 29 ? 'Gate 1' : 'Campus paths');
@@ -630,6 +631,8 @@ export function run(mini, canvas, map, marker, sync, leave, startCycling, sound)
         phase += Math.min(dt * 15, (travelled * Math.PI) / 0.64);
       }
     }
+    // Nobody rides into the court of the mosque.
+    if (ride && world.extras.sacred(x, z)) { ride = false; vx = vz = 0; info(); }
     const actualSpeed = travelled / Math.max(dt, 0.0001);
     speedKmh = Math.round(actualSpeed * 3.6);
     face += wrap(heading - face) * (1 - Math.exp(-dt * 15));

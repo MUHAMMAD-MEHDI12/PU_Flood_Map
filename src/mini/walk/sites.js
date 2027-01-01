@@ -73,3 +73,24 @@ export function site(scene, f, reach, capacities) {
     near(x, z) { return (group.visible = Math.hypot(f.x - x, f.z - z) < reach); },
   };
 }
+
+// A plain PU roundel for walls and gates. It is drawn here and is not the
+// official crest, which can replace it as an image file.
+let roundel;
+export function puBadge(size) {
+  if (!roundel) {
+    const el = document.createElement('canvas'); el.width = el.height = 512;
+    const g = el.getContext('2d'); g.translate(256, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const disc = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); };
+    disc(252, '#ffffff'); disc(240, '#123f7a'); disc(172, '#ffffff'); disc(162, '#1b62ad');
+    g.fillStyle = '#ffffff'; g.font = 'bold 42px Arial';
+    const arc = (t, from, turn) => [...t].forEach((c, i) => { const a = from + (i - (t.length - 1) / 2) * 0.172 * turn; g.save(); g.rotate(a); g.translate(0, -206 * turn); g.fillText(c, 0, 0); g.restore(); });
+    arc('UNIVERSITY OF THE PUNJAB', 0, 1);
+    g.font = 'bold 44px Arial'; g.save(); g.fillText('LAHORE', 0, 206); g.restore();
+    g.font = 'bold 178px Georgia'; g.fillText('PU', 0, -14); g.fillStyle = '#f2c14e'; g.font = 'bold 40px Arial'; g.fillText('1882', 0, 104);
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(0, -96); g.lineTo(k * 74, -112); g.lineTo(k * 74, -92); g.lineTo(0, -76); g.fill(); }
+    const map = new T.CanvasTexture(el); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+    roundel = new T.MeshBasicMaterial({ map, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+  }
+  return new T.Mesh(new T.PlaneGeometry(size, size), roundel);
+}

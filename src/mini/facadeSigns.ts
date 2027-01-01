@@ -16,7 +16,6 @@ const plaques: Plaque[] = [
   ['way/404877336', 'IBA, Punjab University', 861, 7, .5, 11.4, 4105.9, -2179.8],
   ['way/1222349907', 'IBA, Punjab University', 868, 1, .5, 11.4, 4166.4, -2134.2],
   ['node/4772160621', 'Punjab University College of|Information Technology', 79, 11, .5, 10.3, 936.3, -3792.25],
-  ['way/359823763', 'Islamic Center', 775, 0, .5, 9, 3771.7, -2472.75],
   ['node/526686824', 'Main Library', 1380, 4, .5, 9, 4829.55, -1512.5],
   ['node/4338127891', 'Punjab University Examination Halls', 290, 17, .4163, 16, 3687.78, -818.71],
   ['node/526681253', 'Faisal Auditorium', 1472, 27, .5, 9, 5065.85, -1024],

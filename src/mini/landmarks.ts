@@ -110,15 +110,28 @@ const heights: Record<number, number> = {
   638: 4.95,
   1425: 0.13,
   861: 5.7,
+  775: 9.8,
   869: 8.4,
   290: 12.6,
   581: 11.7,
 };
 // Single-storey cafés and shops curving round the old cricket oval.
 const market = (id: number) => id >= 1751 && id <= 1762;
+// Single-storey bungalows of the staff colony, right of the Gate 1 road.
+export function bungalow(b: SceneData['buildings'][number], id: number) {
+  if (id > 1310 || !b.r.length) return false;
+  const n = b.r.length / 2;
+  let x = 0, y = 0, area = 0;
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [b.r[2 * i], b.r[2 * i + 1]], [u, v] = [b.r[(2 * i + 2) % (2 * n)], b.r[(2 * i + 3) % (2 * n)]];
+    x += p / n; y += q / n; area += (p * v - u * q) / 2;
+  }
+  return x > 4380 && x < 4830 && y > -930 && y < -560 && (x - 4820) * 0.786 - (y + 567) * 0.618 < 0 && Math.abs(area) < 700;
+}
 export function styleBuilding(b: SceneData['buildings'][number], id: number) {
   if (id === 1453) return { ...b, h: 9.06 };
   if (market(id)) return { ...b, h: 4.3 };
+  if (bungalow(b, id)) return { ...b, h: 3.7, c: id % 3 === 1 ? 1 : 0 };
   if (heights[id]) return { ...b, h: heights[id], c: 1 };
   // Cap ordinary blocks at three storeys. Keep smaller footprints low and
   // preserve the separate architectural models above.

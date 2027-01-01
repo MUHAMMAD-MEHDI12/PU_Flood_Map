@@ -1,3 +1,4 @@
+import { man } from './person';
 // Follow two parallel pavement lanes linked by smooth semicircles. Position
 // and heading share the same tangent even when a walker changes direction.
 export function track(x, z, dx, dz, length, radius) {
@@ -26,7 +27,9 @@ export function track(x, z, dx, dz, length, radius) {
 export function pedestrians(world, low) {
   function stream(path, count, seed, cover = false, passage = false) {
     const speed = 1.13 + 0.26 * (0.5 + 0.5 * Math.sin(seed * 27));
-    return { path, count, seed, cover, passage, speed };
+    // Mosques and the boys' hostel are for men only.
+    const men = [0, 0.25, 0.5].some((k) => { const [u, v] = path.sample(path.lap * k); return world.extras.men(u, v); });
+    return { path, count, seed, cover, passage, speed, men };
   }
   const fixed = [];
   for(const {deck:{a,len,dx,dz},id} of world.passage.bridges){
@@ -134,9 +137,9 @@ export function pedestrians(world, low) {
         }
       }
     }
-    function follow({ path, count, seed, cover, passage, speed }) {
+    function follow({ path, count, seed, cover, passage, speed, men }) {
       for (let i = 0; i < count; i++) {
-        const id = ((seed + i) % 67) + 1,
+        const raw = ((seed + i) % 67) + 1, id = men ? man(raw) : raw,
           size = 0.92 + (id % 5) * 0.022;
         const travel = speed * t;
         const [u, v, yaw] = path.sample(

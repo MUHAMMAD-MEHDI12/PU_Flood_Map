@@ -44,8 +44,17 @@ export function look(i, mode) {
   cache.set(key, s);
   return s;
 }
-const SEATED = new Set(['read', 'eat', 'type', 'sit', 'lawn']);
-const BARE = new Set(['staff', 'lecture', 'stand', 'bat', 'bowl', 'field', 'keeper', 'hockey', 'run', 'umpire', 'cheer', 'sit', 'lawn', 'selfie', 'shelve']);
+const SEATED = new Set(['read', 'eat', 'type', 'sit', 'lawn', 'wuzu', 'unlace']);
+// Prayer postures: height of the hips, forward bend, knees, ankles and hands.
+const PRAYER = {
+  qiyam: [0.89, 0], ruku: [0.87, 1.45], sajda: [0.45, 2.02, [0.1, 0.075, -0.17], [0.09, 0.07, 0.25]], jalsa: [0.25, 0.12, [0.13, 0.1, -0.36], [0.1, 0.08, 0.06]],
+};
+// The nearest identity at or after i that is a man.
+export function man(i) {
+  while (look(i).woman) i++;
+  return i;
+}
+const BARE = new Set(['staff', 'lecture', 'stand', 'bat', 'bowl', 'field', 'keeper', 'hockey', 'run', 'umpire', 'cheer', 'sit', 'lawn', 'selfie', 'shelve', 'wuzu', 'unlace', 'qiyam', 'ruku', 'sajda', 'jalsa']);
 // Faces local -Z. Hips, knees, ankles, shoulders and hands stay joined.
 export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
   const { box, ball, limb, orb, torso, skirt, dome, link, rod, shade } = p;
@@ -53,6 +62,7 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
     guard = mode === 'guard',
     sport = !!kit,
     who = hero ? { ...look(0), skin: '#c78254', hair: '#1f1917', dress: 'shirt', top: '#1f5a8c', trousers: '#263244', beard: false, glasses: false, wide: 1, tall: 1, bag: true, woman: false, senior: false, scarf: '', shoe: '#e9e5dc' } : look(i, sport ? 'sport' : mode);
+  const pray = PRAYER[mode], M0 = p.base.matrix.clone(), M1 = M0.clone(), shoe = p.bare ? who.skin : who.shoe;
   const seated = SEATED.has(mode), ride = mode === 'ride', joy = mode === 'dance',
     cover = rain && !joy && !seated && !ride && !sport;
   const dress = sport || guard ? 'shirt' : who.dress;
@@ -67,10 +77,16 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
   const c = Math.sin(phase),
     crouch = mode === 'keeper' ? 0.36 : mode === 'bat' ? 0.1 : mode === 'hockey' ? 0.17 : mode === 'field' ? 0.12 : 0;
   const lift = ride ? 0.2 : mode === 'lawn' ? -0.74 : seated ? -0.36 : joy ? 0.1 * Math.abs(c) : walking ? 0.03 * pace * Math.cos(phase) ** 2 - (mode === 'run' ? 0.03 : 0) : -crouch;
-  const h = 0.89 + lift, w = who.wide, lean = mode === 'run' ? 0.1 : crouch * 0.75;
+  const h = pray ? pray[0] : 0.89 + lift, w = who.wide, lean = mode === 'run' ? 0.1 : crouch * 0.75;
   const sh = h + 0.5, chest = -lean * 0.55;
   shade('#162232', 0, 0.115, 0, ride ? 0.64 : 0.72, ride ? 1.52 : 0.56, 1, -Math.PI / 2);
   if (ride) scooter(p);
+  const bend = pray ? pray[1] : mode === 'unlace' ? 0.75 : mode === 'wuzu' ? 0.3 : 0;
+  if (!seated && !ride) M0.copy(p.base.matrix);
+  if (bend) {
+    const c1 = Math.cos(bend), s1 = Math.sin(bend);
+    M1.copy(M0).multiply(M0.clone().set(1, 0, 0, 0, 0, c1, s1, h - h * c1, 0, -s1, c1, h * s1, 0, 0, 0, 1));
+  } else M1.copy(M0);
   const L = 0.415;
   for (const s of [-1, 1]) {
     const swing = s * Math.cos(phase),
@@ -79,7 +95,11 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
     const hip = [s * 0.088 * w, h, 0],
       ankle = [s * spread, 0.1 + (ride ? 0.24 : 0) + Math.max(0, swing) * (mode === 'run' ? 0.3 : 0.12) * (walking ? pace : 0), -0.33 * k * (mode === 'run' ? 1.25 : 1)],
       knee = [s * (spread + 0.012), 0, 0];
-    if (mode === 'lawn') {
+    p.base.matrix.copy(M0);
+    if (pray?.[2]) {
+      knee.splice(0, 3, s * pray[2][0], pray[2][1], pray[2][2]);
+      ankle.splice(0, 3, s * pray[3][0], pray[3][1], pray[3][2]);
+    } else if (mode === 'lawn') {
       // Cross-legged on the grass.
       knee.splice(0, 3, s * 0.34, 0.17, -0.27);
       ankle.splice(0, 3, -s * 0.1, 0.1, -0.36 - s * 0.05);
@@ -100,7 +120,8 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
     link(bareLeg ? skin : legs, knee, ankle, loose ? 0.155 : 0.115);
     if (bareLeg) link(kit.socks || '#f3f1ea', [(knee[0] + ankle[0]) / 2, (knee[1] + ankle[1]) / 2, (knee[2] + ankle[2]) / 2], ankle, 0.124);
     if (kit?.pads) box('#f4f2ea', ankle[0], (ankle[1] + knee[1]) / 2 + 0.06, (ankle[2] + knee[2]) / 2 - 0.075, 0.17, 0.56, 0.06, Math.atan2(knee[2] - ankle[2], knee[1] - ankle[1]));
-    limb(who.shoe, ankle[0], ankle[1] - 0.05, ankle[2] - 0.055, 0.098, 0.27, 0.088, Math.PI / 2);
+    limb(shoe, ankle[0], ankle[1] - 0.05, ankle[2] - 0.055, 0.098, 0.27, 0.088, Math.PI / 2);
+    p.base.matrix.copy(M1);
     // Arms: a natural swing unless the activity places the hands.
     const shoulder = [s * 0.185 * w, sh - 0.035, chest],
       elbow = [s * 0.25 * w, sh - 0.3, chest + 0.1 * k + 0.02],
@@ -128,6 +149,12 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
     if (mode === 'lecture' && s === 1) {
       elbow.splice(0, 3, 0.33, 1.2, -0.17); hand.splice(0, 3, 0.45 + 0.07 * c, 1.4 + 0.18 * c, -0.36);
     }
+    if (mode === 'qiyam') { elbow.splice(0, 3, s * 0.26, sh - 0.27, -0.05); hand.splice(0, 3, s * 0.03, h + 0.17 + (s > 0 ? 0.04 : 0), -0.19); }
+    if (mode === 'ruku') { elbow.splice(0, 3, s * 0.24, sh - 0.2, -0.24); hand.splice(0, 3, s * 0.13, sh - 0.42, -0.42); }
+    if (mode === 'sajda') { elbow.splice(0, 3, s * 0.31, sh + 0.02, -0.17); hand.splice(0, 3, s * 0.23, sh + 0.2, -0.08); }
+    if (mode === 'jalsa') { elbow.splice(0, 3, s * 0.25, sh - 0.25, -0.1); hand.splice(0, 3, s * 0.13, h + 0.03, -0.3); }
+    if (mode === 'unlace') { elbow.splice(0, 3, s * 0.2, sh - 0.25, -0.24); hand.splice(0, 3, s * 0.1 - 0.05, sh - 0.44 + 0.02 * c, -0.3); }
+    if (mode === 'wuzu') { const k = 0.5 + 0.5 * c; elbow.splice(0, 3, s * 0.22, sh - 0.25, -0.2); hand.splice(0, 3, s * 0.065, sh - 0.22 + 0.36 * k, -0.42 + 0.22 * k); }
     if (mode === 'selfie' && s === 1) {
       elbow.splice(0, 3, 0.3, sh - 0.02, -0.2); hand.splice(0, 3, 0.2, sh + 0.24, -0.5);
       box('#17191d', hand[0] - 0.02, hand[1] + 0.05, hand[2] - 0.03, 0.155, 0.078, 0.01, 0.25); box('#8ec3dc', hand[0] - 0.02, hand[1] + 0.05, hand[2] - 0.023, 0.14, 0.066, 0.004, 0.25);
@@ -155,7 +182,10 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
   const ty = h + 0.225;
   orb(legs, 0, h + 0.02, 0.005, 0.315 * w, 0.24, 0.235 * w);
   torso(top, 0, ty + 0.01, chest * 0.5, 0.43 * w, 0.6, 0.245 * w, -lean);
-  if (dress === 'kameez' || dress === 'suit') skirt(top, 0, seated ? h + 0.02 : h - 0.19, seated ? -0.12 : 0, 0.45 * w, seated ? 0.3 : 0.54, 0.42 * w);
+  p.base.matrix.copy(M0);
+  const low = seated || pray?.[2];
+  if (dress === 'kameez' || dress === 'suit') skirt(top, 0, low ? h + 0.02 : h - 0.19, low ? -0.1 : 0, 0.45 * w, low ? 0.3 : 0.54, 0.42 * w);
+  p.base.matrix.copy(M1);
   if (dress === 'abaya') skirt(top, 0, seated ? h - 0.05 : h / 2 + 0.06, seated ? -0.14 : 0, 0.48 * w, seated ? 0.5 : h, seated ? 0.62 : 0.42);
   if (dress === 'coat') {
     skirt(top, 0, h - 0.01, 0, 0.4 * w, 0.22, 0.285 * w);
@@ -226,5 +256,6 @@ export function person(p, i, phase, pace, mode, rain, scooter, umbrella, kit) {
     link(i % 2 ? '#c8352c' : '#1e2a3a', [0.16, h + 0.14, -0.33], [0.22, 0.06, -0.62], 0.034, rod);
     link('#e0c084', [0.22, 0.05, -0.62], [0.12, 0.06, -0.68], 0.045, rod);
   }
+  p.base.matrix.copy(M0);
   if (cover) umbrella(p, ['#2b3b55', '#7a2f35', '#22262d', '#3d6256'][i % 4]);
 }

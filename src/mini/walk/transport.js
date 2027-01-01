@@ -8,8 +8,8 @@ function coach(parent) {
   parent.add(body);
   const p = painter(body, false, { box: 350, rod: 60, soft: 16, ball: 4, cap: 1, disc: 1, shade: 1 });
   const { box, soft, rod, link } = p;
-  const teal = '#12888b',
-    white = '#f5f0dc',
+  const teal = '#1555a8',
+    white = '#1b62bd',
     glass = '#213e48',
     silver = '#b4bebe',
     black = '#172528';
@@ -38,7 +38,7 @@ function coach(parent) {
   soft(teal, 0, 0.93, 0, 2.48, 1.02, 11.38);
   box(white, 0, 1.54, 0, 2.48, 0.59, 11.36);
   soft(teal, 0, 2.41, 0, 2.46, 1.37, 11.36);
-  soft('#19848b', 0, 3.125, 0, 2.48, 0.19, 11.42);
+  soft('#104585', 0, 3.125, 0, 2.48, 0.19, 11.42);
   box(black, 0, 1.21, 0, 2.495, 0.065, 11.38);
   box(black, 0, 0.45, 0, 1.98, 0.36, 10.76);
   for (const side of [-1, 1]) {
@@ -60,7 +60,7 @@ function coach(parent) {
           Math.PI / 2,
         );
     }
-    box('#b4384f', side * 1.238, 2.992, 0.35, 0.034, 0.092, 10.44);
+    box('#7fb2e6', side * 1.238, 2.992, 0.35, 0.034, 0.092, 10.44);
     box(silver, side * 1.24, 1.83, 0, 0.05, 0.068, 11.1);
     for (let j = 0; j < 10; j++) {
       const z = -4.96 + 1.1 * j;
@@ -70,7 +70,7 @@ function coach(parent) {
       box('#8ea4a7', side * 1.27, 2.68, z, 0.034, 0.039, 1.042);
       if (j > 1 && j < 9) box('#55717a', side * 1.27, 2.055, z, 0.032, 0.28, 0.54);
     }
-    decal('University of the Punjab', side * 1.251, 1.541, 0, (side * Math.PI) / 2, 4.56, 0.45, '#15575b');
+    decal('University of the Punjab', side * 1.251, 1.541, 0, (side * Math.PI) / 2, 4.56, 0.45, '#ffffff');
     box(black, side * 0.593, 2.207, -5.684, 1.178, 1.037, 0.072);
     box('#34525b', side * 0.593, 2.207, -5.726, 1.088, 0.959, 0.034);
     link(black, [side * 0.59, 1.684, -5.77], [side * 0.289, 2.315, -5.77], 0.028, rod);
@@ -87,9 +87,9 @@ function coach(parent) {
   for (let j = 0; j < 5; j++)
     for (let i = -3; i <= 3; i++) box(black, i * 0.137, 0.821 + j * 0.103, -5.769, 0.105, 0.058, 0.041);
   for (let i = 0; i < 3; i++) box(black, 0, 0.451 + i * 0.097, -5.816, 2.61, 0.066, 0.156);
-  decal('پنجاب یونیورسٹی', 0, 2.928, -5.718, Math.PI, 2.18, 0.335, black, white);
-  decal('19', 0, 2.553, -5.763, Math.PI, 0.38, 0.262, white);
-  decal('P U   1 9', 0, 0.581, -5.914, Math.PI, 0.46, 0.178, white, '#0e5356');
+  decal('پنجاب یونیورسٹی', 0, 2.928, -5.718, Math.PI, 2.18, 0.335, '#ffffff', '#104585');
+  decal('19', 0, 2.553, -5.763, Math.PI, 0.38, 0.262, '#ffffff');
+  decal('P U   1 9', 0, 0.581, -5.914, Math.PI, 0.46, 0.178, '#ffffff', '#104585');
   p.finish();
   return body;
 }
@@ -121,7 +121,7 @@ export function transport(scene, local) {
       plane.width = 640;
       plane.height = 296;
       const c = plane.getContext('2d');
-      c.fillStyle = '#0b5054';
+      c.fillStyle = '#124a86';
       c.fillRect(0, 0, 640, 296);
       c.strokeStyle = '#fff9de';
       c.lineWidth = 7;

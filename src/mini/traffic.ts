@@ -35,7 +35,7 @@ export const TYPES: Record<string, VType> = {
     ],
   },
   bus: {
-    name: 'bus', L: 11.5, W: 2.5, vmax: 17, acc: 0.9, s0: 2.5, minCls: 4, colors: ['#12888b'],
+    name: 'bus', L: 11.5, W: 2.5, vmax: 17, acc: 0.9, s0: 2.5, minCls: 4, colors: ['#1555a8'],
     parts: (c) => [
       { l: 11.5, w: 2.5, off: 0, b: 0.35, h: 1.3, c },
       { l: 11.4, w: 2.48, off: 0, b: 1.3, h: 1.85, c: '#fff7e4' },

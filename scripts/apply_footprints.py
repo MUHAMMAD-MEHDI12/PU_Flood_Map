@@ -166,6 +166,12 @@ geo = parts(Polygon(replace[1454]).difference(cutter))
 geo.sort(key=lambda p: -p.area)
 replace[1454] = list(geo[0].exterior.coords)[:-1]
 added = [[p, h, c, n] for shape, h, c, n in added for p in parts(shape.difference(cutter) if DEPT.search(n) else shape)] + [[p, 17.8, 0, "Institute of Geography wing"] for p in geo[1:]]
+# Chemical Engineering: the strip beside the lane is its forecourt (gate block,
+# canopy and bike shed), so the two-storey range starts 12.5 m behind the railings.
+ICET, IA, IN = (4754.8, -1356.1), (0.769, -0.639), (-0.639, -0.769)
+yard = Polygon([(ICET[0] + IA[0] * u + IN[0] * v, ICET[1] + IA[1] * u + IN[1] * v) for u, v in ((-56, 6), (53, 6), (53, -12.5), (-56, -12.5))])
+added = [[p, h, c, n] for shape, h, c, n in added for p in parts(shape.difference(yard) if "Chemical Eng" in n else shape)]
+hostel = next(q for i, n, q in polys if i == 761)
 # Every digitised car park, as a centre, a long axis and a size.
 parks = []
 for i, n, q in polys:
@@ -233,6 +239,7 @@ out = dict(
     corridors={k: [v for q in c for v in q] for k, c in corridors.items()},
     bridges=bridges,
     parks=parks,
+    hostel=[round(float(v), 1) for q in hostel.simplify(0.5).exterior.coords for v in q],
     drop=sorted(drop),
     replace={k: [round(float(v), 1) for q in s for v in q] if k == 1453 else ring(s, cw) for k, s in replace.items()},
     add=[dict(r=ring(list(p.exterior.coords)[:-1], cw), h=h, c=c, n=n) for p, h, c, n in fixed],
