@@ -12,6 +12,7 @@ import { campusExtras } from './campusExtras';
 import { covered } from './facades';
 import { libraryAt, libraryBlocked } from './library';
 import { labAt, labBlocked } from './lab';
+import { onHostelRoad } from './hostelRoad';
 import { masonry, worldTexture, windowTexture, crown, leafTexture } from './surfaces';
 import { HALF } from '../engine';
 import { Pieces } from '../students';
@@ -242,7 +243,8 @@ export function campus(scene, data, lp, clearance) {
           !buildings.some((bl) => contains(bl.ring, a, b)) &&
           !trees.some(([tx, tz]) => Math.hypot(tx - a, tz - b) < 4.2)
         ) {
-          trees.push([a, b, 4.5 + 0.54 * Math.cos(d), trees.length]);
+          // hostelRoad.js plants this avenue from the photographs.
+          void d;
         }
       }
       if (l < 30) continue;
@@ -258,8 +260,9 @@ export function campus(scene, data, lp, clearance) {
         )
           continue;
         // Open railings and three gateways on the side of the playing fields.
-        const [along, across] = extras.grounds.frame.uv(a, b), field = across > 0;
-        if (field && [40, 117, 232, 345].some((g) => Math.abs(along - g) < 4.5)) continue;
+        const [along, across] = extras.grounds.frame.uv(a, b), field = across > -6;
+        // The side of the grounds is open, with trees and a hedge instead.
+        void along; if (field) continue;
         fences.push({ a, b, dx, dz, angle: road.a, field, screen: Math.floor(d / 14) % 3 === 1 });
       }
     }
@@ -378,15 +381,18 @@ export function campus(scene, data, lp, clearance) {
         Math.max(z, v) > Z - radius &&
         Math.min(z, v) < Z + radius,
     );
-    for (const { x, z, l, w, a, one } of paths) {
+    for (const { x, z, l, w, a, one, u, v } of paths) {
       const m = at(x, z, a);
       const junction =
         w === 2.3 &&
         (Math.hypot(x, z - 18.4) < 1 || Math.hypot(x + l * Math.sin(a), z + l * Math.cos(a) - 18.4) < 1);
       const end = junction ? 5.2 : 0;
       const shift = Math.hypot(x, z - 18.4) < 1 ? end * 0.5 : -end * 0.5;
-      road.part(m, '#cabfa8', 0, 0.009, l / 2, 2 * w + 4.3, 0.031, l + 0.5);
-      road.part(m, '#5c6267', 0, 0.022, l / 2, 2 * w, 0.038, l + 0.38);
+      // Hostel Road is bare asphalt between soil verges: no kerbs, no paint.
+      const [e1, n1] = grid(x, z), [e2, n2] = grid(u, v), plain = onHostelRoad(e1, -n1, e2, -n2);
+      road.part(m, plain ? '#8b7059' : '#cabfa8', 0, 0.009, l / 2, 2 * w + 4.3, 0.031, l + 0.5);
+      road.part(m, plain ? '#6e6f70' : '#5c6267', 0, plain ? 0.026 : 0.022, l / 2, 2 * w, 0.038, l + 0.38);
+      if (plain) continue;
       for (const s of [-1, 1]) {
         road.part(m, '#fff3c8', s * (w - 0.25), 0.044, l / 2 + shift, 0.114, 0.009, l - end);
         // Leave junctions open. Use separate instancing for the alternating kerbs.
@@ -422,9 +428,14 @@ export function campus(scene, data, lp, clearance) {
         for (let i = -4; i <= 4; i++) cube.part(m, '#3a5663', 0, 1.1, i * 0.34, 0.03, 0.96, 0.03);
         continue;
       }
-      bricks.part(m, screen ? '#d4c7b6' : '#af7461', 0, 1.11, 0, 0.28, 2.22, 3.21);
-      cube.part(m, '#e2d7c5', 0, 2.26, 0, 0.42, 0.13, 3.2);
-      cube.part(m, '#dac2ab', 0, 1.16, 1.6, 0.4, 2.32, 0.34);
+      if (!screen || screen) {
+        // Red painted brick with a concrete coping and spear-topped railings.
+        bricks.part(m, screen ? '#a5765c' : '#96453f', 0, 1.05, 0, 0.3, 2.1, 3.21);
+        cube.part(m, '#a69d8f', 0, 2.16, 0, 0.44, 0.14, 3.21);
+        for (const y of [2.36, 2.74]) cube.part(m, '#1b1e22', 0, y, 0, 0.04, 0.045, 3.2);
+        if (Math.hypot(X - a, Z - b) < 70) for (let i = -8; i <= 8; i++) cube.part(m, '#1b1e22', 0, 2.6, i * 0.19, 0.026, 0.78, 0.026);
+        continue;
+      }
       if (screen) {
         cube.part(m, '#625952', 0, 1.4, 0, 0.31, 1.2, 2.24);
         for (let i = -6; i <= 6; i++) cube.part(m, '#e1d6c5', 0, 1.4, i * 0.18, 0.33, 1.2, 0.07);
@@ -770,8 +781,7 @@ export function campus(scene, data, lp, clearance) {
     const across = Math.abs((x - gx) * gateZ - (z - gz) * gateX),
       ahead = (x - gx) * gateX + (z - gz) * gateZ;
     if (
-      (across > 4.15 && across < 12.55 && Math.abs(ahead) < 0.68) ||
-      (across > 4.14 && across < 4.99 && ahead < 0 && ahead > -4.72)
+      across > 4.85 && across < 12.55 && Math.abs(ahead) < 0.68
     )
       return true;
     for (const { a, b, dx, dz } of fences) {

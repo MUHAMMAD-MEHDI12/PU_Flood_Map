@@ -581,48 +581,10 @@ export function architecture(
     walkers(8, 3.58);
     finish();
   }
-  // The shared entrance is on the side lane, clear of Hostel Road. Visitors
-  // pass the open iron leaves before turning right for either gallery.
+  // The gate itself is in walk/hostelRoad.js.
   {
-    const { box, frame, post, label, shrub, finish } = shop(1504);
+    const { frame, post, label, finish } = shop(1504);
     const { east, north, nx, ny } = hostelGate;
-    frame(east, north, nx, ny);
-    const iron = '#171c20',
-      pillar = '#e1daca',
-      cap = '#b1a997';
-    for (const s of [-1, 1]) {
-      for (const u of [4.9, 8.65, 12.4]) {
-        const h = u === 4.9 ? 3.36 : 2.36;
-        box(pillar, u * s, h / 2, 0, 0.69, h, 0.76);
-        box(cap, u * s, 0.17, 0, 0.84, 0.34, 0.88);
-        box(cap, u * s, h, 0, 0.87, 0.12, 0.92);
-        box(cream, u * s, h + 0.1, 0, 0.78, 0.09, 0.81);
-      }
-      post(iron, s * 4.9, 3.67, 0, 0.14, 0.43);
-      box('#fff8d8', s * 4.9, 3.94, 0, 0.41, 0.46, 0.41);
-      box(iron, s * 4.9, 4.21, 0, 0.52, 0.09, 0.52);
-      for (const dx of [-0.19, 0.19]) box(iron, s * 4.9 + dx, 3.95, 0.2, 0.035, 0.49, 0.035);
-      for (const u of [6.775, 10.525]) {
-        box('#904737', s * u, 0.52, 0, 3.12, 1.04, 0.43);
-        for (let i = 1; i < 8; i++) box('#b1705d', s * u, i * 0.13, 0.22, 3.13, 0.016, 0.018);
-        box(cap, s * u, 1.08, 0, 3.21, 0.113, 0.54);
-        for (const y of [1.19, 2.07]) box(iron, u * s, y, 0, 3.1, 0.066, 0.084);
-        for (let i = -8; i <= 8; i++) post(iron, s * u + i * 0.175, 1.66, 0, 0.047, 1.13);
-      }
-      // Hinges, horizontal rails and close-set vertical bars, swung inward.
-      for (const z of [-0.17, -4.39]) box(iron, s * 4.48, 1.39, z, 0.15, 2.67, 0.14);
-      for (const y of [0.14, 0.87, 2.34, 2.58]) box(iron, 4.48 * s, y, -2.28, 0.12, 0.092, 4.33);
-      box('#21282b', s * 4.48, 0.49, -2.28, 0.092, 0.72, 4.23);
-      for (let j = 0; j < 16; j++) {
-        const z = -0.29 - j * 0.265;
-        post(iron, 4.48 * s, 1.77, z, 0.04, 1.89);
-        post(iron, s * 4.48, 2.74, z, 0.094, 0.109);
-      }
-      box(iron, s * 4.48, 1.6, -2.28, 0.08, 0.087, 4.42, 0.32);
-      for (let j = 0; j < 5; j++) shrub(s * (9.03 + j * 0.68), 0.5, 0.84, 1.04, 0.95);
-    }
-    label('HALLS  4 & 8', 6.78, 0.62, 0.33, 3.03, 0.76, '#174b43', '#fff8df');
-    label('←  Halls 7 & 3', -6.78, 0.62, 0.33, 3.03, 0.76, navy, '#ffffff');
     // A small direction board just inside the gate faces incoming students.
     frame(east - nx * 12 - ny * 5.36, north - ny * 12 + nx * 5.36, nx, ny);
     post('#565452', 0, 1.59, 0, 0.092, 3.18);

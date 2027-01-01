@@ -140,6 +140,7 @@ corridors = {
     "economics": [(4956.0, -1113.0), (4988.0, -1139.0)],
 }
 tubes = {k: LineString(v).buffer(2.2, cap_style=2) for k, v in corridors.items()}
+drop |= {1750}  # the covered stand, modelled in walk/sports.js
 drop |= {1455, 1456, 1457, 1458}
 DEPT = re.compile(r"arab|archaeo|oriental|physics|geolog|geograph|information man|mathem|gemston|history|economics|compter", re.I)
 wings = [(p, h) for p, h, c, n in added if DEPT.search(n)] + [(Polygon(replace[1454]), 10.8)]

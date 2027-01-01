@@ -14,6 +14,7 @@ import { corridors as walkways, corridorGap } from './corridors';
 import { precinct } from './precinct';
 import { prepareLab, fitLab } from './lab';
 import { quarter, posture } from './quarter';
+import { hostelRoad, inBoysHalls } from './hostelRoad';
 import directory from './directory.json';
 import fit from '../footprints.json';
 import { ironFences } from '../footprints';
@@ -186,6 +187,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
     }
     if (turn) solid.add(s.f, u, v, 2, len); else solid.add(s.f, u, v, len, 2);
   }
+  const [ox, oz] = local(0, 0), [ex, ez] = local(1, 0), [nx, nz] = local(0, 1), toGrid = (x, z) => [(x - ox) * (ex - ox) + (z - oz) * (ez - oz), (x - ox) * (nx - ox) + (z - oz) * (nz - oz)];
   let more = { rise: () => 0 };
   // 1d. Tuff-tile footpaths a foot above the road, and low black railings in
   // front of each institute's ground.
@@ -227,6 +229,8 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   };
   // 1e. Main gate fronts, Chemical Engineering, the Islamic Center, Hostel 1.
   more = quarter(scene, local, { solid, sites, crowd, keepOut, trees, bikes, low, runWall, hostel: ([x, y]) => roadGap(x, y) > 1.3 && !inBuilding(x, y, 0.5) });
+  const clearAt = (u, v) => { const [x, z] = grounds.point(u, v), [e, n] = toGrid(x, z); return roadGap(e, n) > 1.2 && !inBuilding(e, n, 0.6); };
+  const hostels = hostelRoad(scene, local, grounds.frame, { solid, sites, crowd, keepOut, bikes, low, clear: clearAt });
   // 1f. Left of the Gate 1 road: a two-foot railing, a hedge too dense to walk
   // through, and tall trees on both sides of the way to the offices.
   {
@@ -534,15 +538,15 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
   { const p = data.roads[813].p, [a, b, c, d] = p, l = Math.hypot(c - a, d - b), dx = (c - a) / l, dy = (d - b) / l;
     for (let t = 5; t < l - 3; t += 7.5) for (const k of [-1, 1]) { const q = k > 0 ? 6.1 : 7.4, x = a + dx * t - dy * k * q, y = b + dy * t + dx * k * q, [u, v] = local(x, y); if (roadGap(x, y) > 1 && !inBuilding(x, y, 1)) trees.push([u, v, 4 + 0.4 * Math.sin(t), 700 + Math.round(t * 3 + k), 8.6 + Math.sin(t)]); } }
   const office = fitLab(scene);
-  const [ox, oz] = local(0, 0), [ex, ez] = local(1, 0), [nx, nz] = local(0, 1), toGrid = (x, z) => [(x - ox) * (ex - ox) + (z - oz) * (ez - oz), (x - ox) * (nx - ox) + (z - oz) * (nz - oz)];
   const fronts = facades(scene, local, { solid, trees, keepOut, sites, crowd });
   return {
-    solid, grounds, step, sacred: more.sacred, men: more.men, library: fitLibrary(scene), office,
+    solid, grounds, step, sacred: more.sacred, men: (x, z) => more.men(x, z) || inBoysHalls(...grounds.frame.uv(x, z)), library: fitLibrary(scene), office,
     trees: [...trees, ...grounds.trees],
     // True when an existing tree can stay.
     keep: (x, z) => grounds.keep(x, z) && !step(x, z) && corridorGap(...toGrid(x, z)) > 3.3 && !tunnels.at(x, z, 10) && keepOut.every(([f, w, d]) => { const [u, v] = f.uv(x, z); return Math.abs(u) > w || Math.abs(v) > d; }),
     onDeck: (x, z) => { const t = tunnels.at(x, z, 2.7); return t?.covered; },
     stream(x, z) {
+      hostels.stream(x, z);
       for (const c of chunks.values()) { const d = Math.hypot(c.x - x, c.z - z); c.group.visible = d < (low ? 380 : 620); c.near.visible = d < (low ? 190 : 290); }
       for (const s of sites) s.near(x, z);
       grounds.stream(x, z);
@@ -555,7 +559,7 @@ export function campusExtras(scene, data, local, low, { passage, tunnels, over, 
         if (Math.hypot(a - x, b - z) > 60 || Math.hypot(a - x, b - z) < 0.6) continue;
         p.place(a, b, c.f.angle + c.turn, 0.06 + (c.y || 0) + step(a, b));
         p.bare = more.sacred(a, b) && c.mode !== 'unlace';
-        student(p, more.men(a, b) ? man(c.id) : c.id, t * (c.rate || 0.9) + c.id, 0, c.pray === undefined ? c.mode : posture(t - c.pray));
+        student(p, (more.men(a, b) || inBoysHalls(...grounds.frame.uv(a, b))) ? man(c.id) : c.id, t * (c.rate || 0.9) + c.id, 0, c.pray === undefined ? c.mode : posture(t - c.pray));
         p.bare = false;
       }
       fronts.draw(p, t, x, z);

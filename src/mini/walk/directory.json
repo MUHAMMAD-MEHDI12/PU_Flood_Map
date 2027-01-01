@@ -59,7 +59,7 @@
 {"name":"Examination Centre","group":"Facilities","point":[4969.48,-903.12],"outline":[4985.1,-909.9,4957.4,-915.0,4954.1,-896.2,4981.8,-891.4],"building":1315,"view":[4965.05,-877.05],"landmark":"Examination Centre"},
 {"name":"Masjid Near Faisal Auditorium","group":"Mosques","point":[5030.6,-944.48],"outline":[5038.6,-943.5,5031.7,-952.4,5022.5,-945.6,5029.6,-936.4],"building":1319,"view":[5041.53,-930.53],"landmark":"Masjid Near Faisal Auditorium"},
 {"name":"PU Health Centre","group":"Facilities","point":[5339.7,-1131.8],"outline":[5348.8,-1163.9,5318.4,-1154.4,5320.0,-1147.1,5322.3,-1140.4,5318.0,-1139.0,5326.1,-1113.4,5361.4,-1124.6],"building":1713,"view":[5315.05,-1132.28],"landmark":"PU Health Centre","fid":696,"alias":"PU Health Center"},
-{"name":"Hostel Gate · Halls 4 & 8","group":"Hostels","point":[5283.2,-1512.73],"view":[5291.3,-1519.4],"landmark":"Hostel Gate · Halls 4 & 8"},
+{"name":"Hostel Gate · Halls 3, 4, 7 & 8","group":"Hostels","point":[5283.2,-1512.73],"view":[5291.3,-1519.4],"landmark":"Hostel Gate · Halls 3, 4, 7 & 8"},
 {"name":"PU Main Library","group":"Libraries","point":[4796.1,-1483.8],"outline":[4756.8,-1467.9,4756.6,-1463.1,4756.0,-1462.6,4751.0,-1458.1,4760.9,-1445.7,4765.2,-1449.1,4766.9,-1447.2,4769.7,-1449.1,4773.1,-1445.8,4783.8,-1453.7,4791.7,-1443.8,4803.0,-1452.3,4812.3,-1441.5,4834.0,-1458.7,4823.9,-1472.0,4836.6,-1479.9,4827.5,-1490.6,4839.1,-1498.8,4819.8,-1523.1,4808.7,-1515.4,4801.0,-1524.2,4789.5,-1515.9,4780.7,-1527.4,4757.3,-1507.7,4764.5,-1497.8,4755.7,-1487.7,4764.7,-1477.1,4756.8,-1469.2],"building":1380,"view":[4832.16,-1465.62],"landmark":"PU Main Library","fid":273,"alias":"PU library Punjab University Library PUNJAB UNIVERSITY LIBRARY"},
 {"name":"Islamic Library Pu","group":"Libraries","point":[4665.61,-1678.32],"outline":[4646.7,-1668.3,4680.3,-1662.4,4684.8,-1688.4,4650.4,-1694.5],"building":1418,"view":[4656.61,-1662.73]},
 {"name":"Hailey College Library","group":"Libraries","point":[4520.4,-1711.2],"outline":[4532.4,-1721.3,4522.1,-1733.7,4498.0,-1713.9,4507.4,-1702.1,4515.1,-1708.5,4531.9,-1689.2,4548.3,-1702.3,4543.0,-1708.6],"building":1420,"view":[4556.4,-1693.4],"fid":113,"alias":"HCC Library"},
@@ -287,5 +287,8 @@
 {"name":"Mathematics – Physics Corridor","group":"Departments","alias":"covered walkway","point":[5045,-1263.7],"view":[5057.6,-1273.8],"featured":true},
 {"name":"Chemical Engineering · Main Gate","group":"Departments","alias":"ICET faculty of engineering technology","point":[4739.4,-1343.3],"view":[4733.5,-1350.3],"featured":true},
 {"name":"Sheikh Zayed Islamic Center · Gate","group":"Facilities","alias":"islamic centre","point":[3819.2,-2445.4],"view":[3829,-2436.9],"featured":true},
-{"name":"Boys Hostel No. 1 · Gate","group":"Hostels","alias":"quaid e azam hall","point":[5160.3,-1553.6],"view":[5164.4,-1548.7],"featured":true}
+{"name":"Boys Hostel No. 1 · Gate","group":"Hostels","alias":"quaid e azam hall","point":[5160.3,-1553.6],"view":[5164.4,-1548.7],"featured":true},
+{"name":"Jogging Track","group":"Sports","alias":"running walking track sports ground","point":[5282.6,-1555],"view":[5292,-1543.3],"featured":true},
+{"name":"Sports Ground Stand","group":"Sports","alias":"pavilion steps green roof","point":[5394,-1433],"view":[5387.6,-1452.5],"featured":true},
+{"name":"Hostel Road · Zone 3 Sign","group":"Hostels","alias":"boys hostels road trees","point":[5318.1,-1498.1],"view":[5322,-1482.4],"featured":true}
 ]
