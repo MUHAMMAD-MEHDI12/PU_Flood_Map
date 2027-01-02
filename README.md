@@ -1,7 +1,7 @@
 # PU in Miniature
 
 A 3D miniature map of the **University of the Punjab** campus, Lahore, by day and by night.
-Live: https://muhammad-mehdi12.github.io/PU_Flood_Map/
+Live: https://muhammad-mehdi12.github.io/PU-Virtual-Campus/
 
 - Tilted orthographic view with a tilt-shift blur, the campus standing on a slab like a table model.
 - Ground: GEM-15 terrain and ESA WorldCover land cover in a stylised palette; roads and the Lahore Branch Canal from OpenStreetMap.
